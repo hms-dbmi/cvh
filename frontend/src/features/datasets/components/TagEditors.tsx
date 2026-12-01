@@ -64,8 +64,9 @@ export function LibraryTagEditor({
     setRows((prev) =>
       prev.map((row) => (row.source === source ? { ...row, ...change } : row)),
     );
+  // Values only need names while the tag is applied.
   const incomplete =
-    !key.trim() || rows.some((row) => row.on && !row.tag.trim());
+    !key.trim() || (on && rows.some((row) => row.on && !row.tag.trim()));
   const clash = on && appliedKeys.has(normalizeKey(key));
 
   return (

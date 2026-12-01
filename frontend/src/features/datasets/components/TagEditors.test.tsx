@@ -153,6 +153,10 @@ describe("LibraryTagEditor", () => {
       screen.getByRole("textbox", { name: "Tag for IMR-90" }),
     );
     expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
+
+    // Not once the tag is off: its values aren't used.
+    await userEvent.click(screen.getByLabelText("Apply this tag"));
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 
   it("resets to the library's values", async () => {
