@@ -159,6 +159,17 @@ class Tag(models.Model):
         Project, on_delete=models.CASCADE, blank=True, null=True
     )
 
+    class Meta:
+        constraints = [
+            # Tags are found again by their text, so a duplicate would make
+            # that lookup fail. Rows with no workspace or no key don't count:
+            # Postgres treats NULLs as distinct.
+            models.UniqueConstraint(
+                fields=["project_key", "key", "tag"],
+                name="unique_tag_per_workspace",
+            )
+        ]
+
     def __str__(self):
         return f"{self.key}: {self.tag}"
 
