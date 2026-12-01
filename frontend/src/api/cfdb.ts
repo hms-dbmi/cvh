@@ -47,11 +47,13 @@ async function fetchGraphQL(
   variables?: Record<string, unknown>,
   // Throw on any GraphQL error, even alongside partial data.
   strict = false,
+  signal?: AbortSignal,
 ) {
   const res = await fetch(`${CFDB_API_URL}/metadata`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
+    signal,
   });
 
   if (!res.ok) {
@@ -541,6 +543,7 @@ async function fetchDccFilesPage(
 export async function fetchCfdbFilesByLocalIds(
   localIds: string[],
   extraFields = "",
+  signal?: AbortSignal,
 ): Promise<CfdbFile[]> {
   const query = dccFilesQuery(`${FILE_FIELDS}\n${extraFields}`);
   // cfdb returns at most one page per request, so ask a page of IDs at a time.
@@ -555,6 +558,7 @@ export async function fetchCfdbFilesByLocalIds(
         { input: [{ localId: ids }], pageSize: DCC_FILES_PAGE_SIZE },
         // A partial answer would look like files missing from the library.
         true,
+        signal,
       ).then((data) => readFilesItems<CfdbFile>(data)),
     ),
   );
