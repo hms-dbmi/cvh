@@ -19,7 +19,12 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import plural from "../../../utils/plural";
-import { MAX_KEY_LENGTH, MAX_TAG_LENGTH, normalizeKey } from "../libraryTags";
+import {
+  type LibraryTagKey,
+  MAX_KEY_LENGTH,
+  MAX_TAG_LENGTH,
+  normalizeKey,
+} from "../libraryTags";
 
 // A library value in the editor: the tag it becomes and how many files have it.
 export type ValueRow = {
@@ -37,14 +42,17 @@ export function LibraryTagEditor({
   libraryKey,
   initial,
   fileCount,
+  appliedKeys,
   onDone,
   onReset,
   onCancel,
 }: {
   // The key's library name, e.g. "biosample", shown when it's been renamed.
-  libraryKey: string;
+  libraryKey: LibraryTagKey;
   initial: { key: string; on: boolean; rows: ValueRow[] };
   fileCount: number;
+  // Normalized keys the selection is already tagged with, this one aside.
+  appliedKeys: Set<string>;
   onDone: (edit: { key: string; on: boolean; rows: ValueRow[] }) => void;
   onReset: () => void;
   onCancel: () => void;
@@ -58,6 +66,7 @@ export function LibraryTagEditor({
     );
   const incomplete =
     !key.trim() || rows.some((row) => row.on && !row.tag.trim());
+  const clash = on && appliedKeys.has(normalizeKey(key));
 
   return (
     <Dialog open onClose={onCancel} fullWidth maxWidth="sm">
@@ -89,6 +98,12 @@ export function LibraryTagEditor({
               sx={{ ml: "auto", mb: 2.5 }}
             />
           </Stack>
+          {clash && (
+            <Alert severity="warning">
+              These datasets are already tagged with <b>{key.trim()}</b>, so
+              each would have two. Use a different title.
+            </Alert>
+          )}
           <Typography variant="body2" color="text.secondary">
             Rename a value to change its tag; two values with the same name
             become one tag. Untick a value to leave those datasets without this
@@ -154,7 +169,7 @@ export function LibraryTagEditor({
           disabled={incomplete}
           onClick={() => onDone({ key: key.trim(), on, rows })}
         >
-          Done
+          {clash ? "Save Anyway" : "Done"}
         </Button>
       </DialogActions>
     </Dialog>
@@ -185,8 +200,8 @@ export function CustomTagEditor({
   appliedKeys: Set<string>;
   workspaceTags: { key?: string | null; tag: string }[];
   // The library key behind an applied title, so the user can edit that one.
-  libraryKeyFor: (key: string) => string | undefined;
-  onEditLibraryKey: (libraryKey: string) => void;
+  libraryKeyFor: (key: string) => LibraryTagKey | undefined;
+  onEditLibraryKey: (libraryKey: LibraryTagKey) => void;
   onDone: (tag: { key: string; tag: string }) => void;
   onRemove?: () => void;
   onCancel: () => void;
@@ -229,8 +244,8 @@ export function CustomTagEditor({
           {clash && (
             <Alert severity="warning">
               These datasets are already tagged with <b>{key.trim()}</b>, so
-              each would have two. Use a different title, or change the
-              existing tag instead.
+              each would have two. Use a different title, or change the existing
+              tag instead.
               {libraryKey && (
                 <>
                   {" "}

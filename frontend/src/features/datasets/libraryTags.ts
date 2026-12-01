@@ -182,29 +182,55 @@ export function distinctTagCount(
 
 export const normalizeKey = (key: string) => key.trim().toLowerCase();
 
+// The title of each applied tag source (library key or custom tag) the files
+// would be tagged under, leaving out one: a custom tag by its index, or a
+// library key.
+function appliedTitles(
+  files: Iterable<CfdbFile>,
+  edits: TagEdits,
+  except?: number | LibraryTagKey,
+): string[] {
+  const list = [...files];
+  const titles: string[] = [];
+  for (const { key } of LIBRARY_TAG_KEYS) {
+    if (key !== except && list.some((f) => resolvedLibraryTag(f, key, edits))) {
+      titles.push(resolveLibraryKey(edits, key).key.trim());
+    }
+  }
+  edits.custom.forEach((custom, i) => {
+    if (custom.on && i !== except && custom.tag.trim()) {
+      titles.push(custom.key.trim());
+    }
+  });
+  return titles.filter(Boolean);
+}
+
 /**
- * The keys the files would be tagged with, normalized, leaving out one
- * custom tag (the one being edited, so it doesn't clash with itself).
+ * The keys the files would be tagged with, normalized, leaving out the tag
+ * being edited (a custom tag's index, or a library key) so it doesn't clash
+ * with itself.
  */
 export function appliedKeys(
   files: Iterable<CfdbFile>,
   edits: TagEdits,
-  exceptCustomIndex?: number,
+  except?: number | LibraryTagKey,
 ): Set<string> {
-  const list = [...files];
-  const keys = new Set<string>();
-  for (const { key } of LIBRARY_TAG_KEYS) {
-    if (list.some((file) => resolvedLibraryTag(file, key, edits))) {
-      keys.add(normalizeKey(resolveLibraryKey(edits, key).key));
-    }
+  return new Set(appliedTitles(files, edits, except).map(normalizeKey));
+}
+
+/** Titles that more than one applied tag uses, so files would get two. */
+export function repeatedKeys(
+  files: Iterable<CfdbFile>,
+  edits: TagEdits,
+): string[] {
+  const seen = new Map<string, string>();
+  const repeated = new Set<string>();
+  for (const title of appliedTitles(files, edits)) {
+    const key = normalizeKey(title);
+    if (seen.has(key)) repeated.add(seen.get(key) as string);
+    else seen.set(key, title);
   }
-  edits.custom.forEach((custom, i) => {
-    if (custom.on && i !== exceptCustomIndex && custom.tag.trim()) {
-      keys.add(normalizeKey(custom.key));
-    }
-  });
-  keys.delete("");
-  return keys;
+  return [...repeated];
 }
 
 // The most common value, the first seen on a tie.

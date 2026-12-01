@@ -1,3 +1,4 @@
+import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Stack from "@mui/material/Stack";
@@ -13,6 +14,7 @@ import {
   LIBRARY_TAG_KEYS,
   type LibraryTagKey,
   normalizeKey,
+  repeatedKeys,
   resolvedLibraryTag,
   resolveLibraryKey,
   type TagEdits,
@@ -51,12 +53,20 @@ export default function TagStrip({
   const [editing, setEditing] = useState<Editing | null>(null);
   if (files.length === 0) return null;
 
-  const libraryKeys = LIBRARY_TAG_KEYS.flatMap(({ key }) => {
-    const count = distinctTagCount(files, key, edits);
-    return count > 0
-      ? [{ key, count, edit: resolveLibraryKey(edits, key) }]
-      : [];
-  });
+  // Every key the files have a value for, even one whose values are all
+  // left out, so it can be turned back on.
+  const libraryKeys = LIBRARY_TAG_KEYS.flatMap(({ key }) =>
+    valueCounts(files, key).size > 0
+      ? [
+          {
+            key,
+            count: distinctTagCount(files, key, edits),
+            edit: resolveLibraryKey(edits, key),
+          },
+        ]
+      : [],
+  );
+  const repeated = repeatedKeys(files, edits);
 
   const setLibrary = (
     key: LibraryTagKey,
@@ -89,6 +99,7 @@ export default function TagStrip({
         libraryKey={libraryKey}
         initial={{ key: edit.key, on: edit.on, rows }}
         fileCount={files.length}
+        appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
         onReset={() => {
           const { [libraryKey]: _, ...library } = edits.library;
@@ -126,9 +137,7 @@ export default function TagStrip({
         appliedKeys={appliedKeys(files, edits, index)}
         workspaceTags={workspaceTags}
         libraryKeyFor={libraryKeyFor}
-        onEditLibraryKey={(key) =>
-          setEditing({ kind: "library", key: key as LibraryTagKey })
-        }
+        onEditLibraryKey={(key) => setEditing({ kind: "library", key })}
         onCancel={() => setEditing(null)}
         onRemove={
           existing
@@ -213,6 +222,18 @@ export default function TagStrip({
           Add Tag
         </Button>
       </Stack>
+      {repeated.length > 0 && (
+        <Alert severity="warning" sx={{ py: 0 }}>
+          Each dataset would get two tags titled{" "}
+          {repeated.map((key, i) => (
+            <span key={key}>
+              {i > 0 && ", "}
+              <b>{key}</b>
+            </span>
+          ))}
+          . Rename or untick one.
+        </Alert>
+      )}
       {editor}
     </Stack>
   );
@@ -256,17 +277,26 @@ function KeyEntry({
         onClick={onOpen}
         endIcon={<CaretRight size={12} />}
         aria-label={`Edit ${name} tag`}
+        title={`${name} · ${detail}`}
         sx={{
           textTransform: "none",
           color: on ? "text.primary" : "text.secondary",
           px: 1,
           minWidth: 0,
+          maxWidth: 320,
         }}
       >
         <b>{name}</b>
         <Typography
           component="span"
-          sx={{ fontSize: 13, color: "#4E5A63", ml: 0.75 }}
+          sx={{
+            fontSize: 13,
+            color: "#4E5A63",
+            ml: 0.75,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
         >
           · {detail}
         </Typography>

@@ -6,6 +6,7 @@ import {
   EMPTY_TAG_EDITS,
   fileTags,
   libraryTagValue,
+  repeatedKeys,
   suggestedSetTag,
   type TagEdits,
   valueCounts,
@@ -191,8 +192,36 @@ describe("appliedKeys", () => {
     ]);
   });
 
-  it("leaves out the custom tag being edited", () => {
+  it("leaves out the tag being edited", () => {
     expect(appliedKeys([imr90("Hi-C")], edits, 0).has("set")).toBe(false);
+    expect(
+      appliedKeys([imr90("Hi-C")], edits, "biosample").has("cell line"),
+    ).toBe(false);
+  });
+});
+
+describe("repeatedKeys", () => {
+  it("names titles more than one applied tag uses", () => {
+    const edits: TagEdits = {
+      library: { biosample: { key: "Assay", on: true, values: {} } },
+      custom: [{ key: "lab", tag: "a", on: true }],
+    };
+    expect(repeatedKeys([imr90("Hi-C")], edits)).toEqual(["assay"]);
+  });
+
+  it("counts a library tag only while it's on", () => {
+    // A custom tag titled like a library tag that's off is fine, until the
+    // library tag is turned on.
+    const custom = [{ key: "lab", tag: "a", on: true }];
+    const withLab = file({
+      collections: [collection({ lab: "Some Lab" })],
+    });
+    expect(repeatedKeys([withLab], { library: {}, custom })).toEqual([]);
+    const labOn: TagEdits = {
+      library: { lab: { key: "lab", on: true, values: {} } },
+      custom,
+    };
+    expect(repeatedKeys([withLab], labOn)).toEqual(["lab"]);
   });
 });
 

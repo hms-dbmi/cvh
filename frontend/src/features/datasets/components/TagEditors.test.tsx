@@ -83,7 +83,8 @@ describe("CustomTagEditor", () => {
 describe("LibraryTagEditor", () => {
   const renderEditor = () => {
     const props = {
-      libraryKey: "biosample",
+      libraryKey: "biosample" as const,
+      appliedKeys: new Set(["assay"]),
       initial: {
         key: "biosample",
         on: true,
@@ -105,6 +106,16 @@ describe("LibraryTagEditor", () => {
     render(<LibraryTagEditor {...props} />);
     return props;
   };
+
+  it("warns when renamed to a title the selection already gets", async () => {
+    renderEditor();
+    const title = screen.getByLabelText("Title");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Assay");
+
+    expect(screen.getByText(/each would have two/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save Anyway" })).toBeEnabled();
+  });
 
   it("renames the key and its values, and skips unticked ones", async () => {
     const props = renderEditor();
