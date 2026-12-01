@@ -1,19 +1,28 @@
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
+import Divider from "@mui/material/Divider";
+import ListSubheader from "@mui/material/ListSubheader";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { CaretRight, Plus, Tag } from "@phosphor-icons/react";
-import { useState } from "react";
+import { CaretDown, CaretRight, Plus, Tag } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import type { CfdbFile } from "../../../api/cfdb";
+import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import plural from "../../../utils/plural";
 import {
   appliedKeys,
   type CustomTag,
   distinctTagCount,
-  LIBRARY_TAG_KEYS,
+  fetchLibraryFields,
+  LIBRARY_FIELDS,
   type LibraryTagKey,
+  needsFields,
   normalizeKey,
+  pickableFields,
+  pickedFields,
   repeatedKeys,
   resolvedLibraryTag,
   resolveLibraryKey,
@@ -30,7 +39,65 @@ export type Tagging = {
   onChange: (edits: TagEdits) => void;
   // The workspace's tags, to offer values it already uses.
   workspaceTags: { key?: string | null; tag: string }[];
+  // Puts records fetched with more library fields back into the selection.
+  onFilesChange: (files: CfdbFile[]) => void;
 };
+
+/**
+ * Fetches the picked on-demand fields for selected files that don't have
+ * them yet: all of them right after a pick, and files selected later. Returns
+ * the fields still loading. If cfdb can't be reached, picks with nothing
+ * loaded are dropped so they can be picked again.
+ */
+function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
+  const { toastError } = useSnackbarActions();
+  const [loading, setLoading] = useState(false);
+  const latest = useRef(tagging);
+  latest.current = tagging;
+  const picked = pickedFields(tagging.edits);
+  const missing = files.filter((file) => needsFields(file, picked));
+  // One request per set of fields and files, so a re-render doesn't refetch.
+  const request =
+    picked.length && missing.length
+      ? `${picked.join("|")}:${missing.map((file) => file.localId).join(",")}`
+      : "";
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `request` stands for `picked` and `missing`.
+  useEffect(() => {
+    if (!request) return;
+    let current = true;
+    setLoading(true);
+    fetchLibraryFields(missing, picked)
+      .then((fetched) => {
+        if (current) latest.current.onFilesChange(fetched);
+      })
+      .catch(() => {
+        if (!current) return;
+        const { edits, onChange } = latest.current;
+        const unloaded = picked.filter(
+          (key) => !files.some((file) => file.fetchedFields?.includes(key)),
+        );
+        const library = { ...edits.library };
+        for (const key of unloaded) delete library[key];
+        onChange({ ...edits, library });
+        toastError(
+          `Couldn’t load ${picked.join(", ")} from the library. Try again.`,
+        );
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [request]);
+
+  return loading
+    ? picked.filter((key) =>
+        missing.some((file) => !file.fetchedFields?.includes(key)),
+      )
+    : [];
+}
 
 type Editing =
   | { kind: "library"; key: LibraryTagKey }
@@ -43,7 +110,7 @@ type Editing =
  */
 export default function TagStrip({
   files,
-  tagging: { edits, onChange, workspaceTags },
+  tagging,
   newTag = { key: "", tag: "" },
 }: {
   files: CfdbFile[];
@@ -51,13 +118,17 @@ export default function TagStrip({
   // What Add Tag starts with, e.g. a name for an Explore selection.
   newTag?: { key: string; tag: string };
 }) {
+  const { edits, onChange, workspaceTags } = tagging;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const loading = useLibraryFieldFetch(files, tagging);
   if (files.length === 0) return null;
 
-  // Every key the files have a value for, even one whose values are all
-  // left out, so it can be turned back on.
-  const libraryKeys = LIBRARY_TAG_KEYS.flatMap(({ key }) =>
-    valueCounts(files, key).size > 0
+  // Every listed key the files have a value for, even one whose values are
+  // all left out, so it can be turned back on; on-demand fields once picked,
+  // even if a record fetched for another reason already has their values.
+  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, listed }) =>
+    (listed ? valueCounts(files, key).size > 0 : edits.library[key])
       ? [
           {
             key,
@@ -75,9 +146,13 @@ export default function TagStrip({
   ) => onChange({ ...edits, library: { ...edits.library, [key]: edit } });
   const setCustom = (custom: CustomTag[]) => onChange({ ...edits, custom });
 
+  // On-demand fields not picked yet, for the Add Tag menu.
+  const pickable = pickableFields(files, edits);
+  const closeMenu = () => setMenuAnchor(null);
+
   // The library key the files are already tagged with under this title.
   const libraryKeyFor = (title: string) =>
-    LIBRARY_TAG_KEYS.find(
+    LIBRARY_FIELDS.find(
       ({ key }) =>
         normalizeKey(resolveLibraryKey(edits, key).key) ===
           normalizeKey(title) &&
@@ -185,7 +260,8 @@ export default function TagStrip({
           <KeyEntry
             key={key}
             name={edit.key}
-            detail={plural(count, "value")}
+            detail={loading.includes(key) ? "loading…" : plural(count, "value")}
+            disabled={loading.includes(key)}
             on={edit.on}
             onToggle={() => setLibrary(key, { ...edit, on: !edit.on })}
             onOpen={() => setEditing({ kind: "library", key })}
@@ -212,7 +288,9 @@ export default function TagStrip({
         <Button
           size="small"
           startIcon={<Plus size={14} />}
-          onClick={() => setEditing({ kind: "new" })}
+          endIcon={<CaretDown size={12} />}
+          aria-haspopup="menu"
+          onClick={(e) => setMenuAnchor(e.currentTarget)}
           sx={{
             border: "1px dashed",
             borderRadius: "16px",
@@ -222,6 +300,38 @@ export default function TagStrip({
         >
           Add Tag
         </Button>
+        <Menu
+          anchorEl={menuAnchor}
+          open={menuAnchor !== null}
+          onClose={closeMenu}
+        >
+          {pickable.length > 0 && (
+            <ListSubheader sx={{ lineHeight: "32px" }}>
+              From the library
+            </ListSubheader>
+          )}
+          {pickable.map((field) => (
+            <MenuItem
+              key={field.key}
+              onClick={() => {
+                // Fetched for the selected files once picked.
+                setLibrary(field.key, { key: field.key, on: true, values: {} });
+                closeMenu();
+              }}
+            >
+              {field.key}
+            </MenuItem>
+          ))}
+          {pickable.length > 0 && <Divider />}
+          <MenuItem
+            onClick={() => {
+              setEditing({ kind: "new" });
+              closeMenu();
+            }}
+          >
+            Your own tag…
+          </MenuItem>
+        </Menu>
       </Stack>
       {repeated.length > 0 && (
         <Alert severity="warning" sx={{ py: 0 }}>
@@ -243,12 +353,14 @@ export default function TagStrip({
 function KeyEntry({
   name,
   detail,
+  disabled = false,
   on,
   onToggle,
   onOpen,
 }: {
   name: string;
   detail: string;
+  disabled?: boolean;
   on: boolean;
   onToggle: () => void;
   onOpen: () => void;
@@ -269,12 +381,14 @@ function KeyEntry({
       <Checkbox
         size="small"
         checked={on}
+        disabled={disabled}
         onChange={onToggle}
         sx={{ p: 0.5, ml: 0.5 }}
         slotProps={{ input: { "aria-label": `Apply ${name}` } }}
       />
       <Button
         size="small"
+        disabled={disabled}
         onClick={onOpen}
         endIcon={<CaretRight size={12} />}
         title={`${name} · ${detail}`}

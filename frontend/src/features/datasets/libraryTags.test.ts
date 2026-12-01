@@ -1,12 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CfdbCollection, CfdbFile } from "@/api/cfdb";
 import {
   appliedKeys,
   distinctTagCount,
   EMPTY_TAG_EDITS,
+  fetchLibraryFields,
   fileTags,
   libraryTagValue,
+  needsFields,
+  pickableFields,
+  pickedFields,
   repeatedKeys,
+  resolveLibraryKey,
   suggestedSetTag,
   type TagEdits,
   valueCounts,
@@ -245,5 +250,176 @@ describe("suggestedSetTag", () => {
       "IMR-90 Bru-seq",
     );
     expect(suggestedSetTag([file()])).toBe("");
+  });
+});
+
+describe("on-demand library fields", () => {
+  it("reads species from the collection's subjects, else its biosamples'", () => {
+    const fromCollection = file({
+      collections: [
+        collection({ subjects: [{ taxonomy: { name: "Homo sapiens" } }] }),
+      ],
+    });
+    const fromBiosample = file({
+      collections: [
+        collection({
+          biosamples: [{ subjects: [{ taxonomy: { name: "Mus musculus" } }] }],
+        }),
+      ],
+    });
+    expect(libraryTagValue(fromCollection, "species")).toBe("Homo sapiens");
+    expect(libraryTagValue(fromBiosample, "species")).toBe("Mus musculus");
+  });
+
+  it("reads 4DN's replicate 1, as 1", () => {
+    expect(
+      libraryTagValue(file({ biologicalReplicates: "1," }), "replicate"),
+    ).toBe("1");
+    expect(
+      libraryTagValue(file({ biologicalReplicates: "1, 2" }), "replicate"),
+    ).toBe("1, 2");
+  });
+
+  it("reads the other fields where cfdb keeps them", () => {
+    const f = file({
+      dataType: { name: "Plot" },
+      assayInfo: "MboI",
+      condition: "LaminB1-Dam",
+      outputTypeDetail: "narrowPeak",
+      genomeAnnotation: "V29",
+      collections: [collection({ analyteClass: "RNA" })],
+    });
+    expect(
+      [
+        "analyte class",
+        "data type",
+        "assay info",
+        "condition",
+        "output detail",
+        "annotation",
+      ].map((key) => libraryTagValue(f, key)),
+    ).toEqual(["RNA", "Plot", "MboI", "LaminB1-Dam", "narrowPeak", "V29"]);
+  });
+
+  it("leaves a key it doesn't know off", () => {
+    expect(resolveLibraryKey(EMPTY_TAG_EDITS, "not a field").on).toBe(false);
+  });
+
+  it("sends a picked field in catalog order, after the listed ones", () => {
+    const f = file({
+      ...chipSeq,
+      collections: [
+        collection({
+          ...chipSeq.collections?.[0],
+          analyteClass: "DNA",
+        }),
+      ],
+    });
+    const edits: TagEdits = {
+      library: { "analyte class": { key: "analyte class", on: true, values: {} } },
+      custom: [{ key: "set", tag: "a", on: true }],
+    };
+    expect(fileTags(f, edits).map((t) => t.key)).toEqual([
+      "assay",
+      "biosample",
+      "output",
+      "target",
+      "analyte class",
+      "set",
+    ]);
+  });
+
+  it("knows which picked fields a file still needs", () => {
+    const edits: TagEdits = {
+      library: {
+        species: { key: "species", on: true, values: {} },
+        lab: { key: "lab", on: true, values: {} },
+      },
+      custom: [],
+    };
+    // Lab is listed, so it isn't fetched on demand.
+    expect(pickedFields(edits)).toEqual(["species"]);
+    expect(needsFields(file(), ["species"])).toBe(true);
+    expect(needsFields(file({ fetchedFields: ["species"] }), ["species"])).toBe(
+      false,
+    );
+  });
+});
+
+describe("pickableFields", () => {
+  const from = (dccAbbreviation: string) =>
+    file({ dcc: { id: "d", dccName: dccAbbreviation, dccAbbreviation } });
+  const keys = (files: CfdbFile[], edits = EMPTY_TAG_EDITS) =>
+    pickableFields(files, edits).map((field) => field.key);
+
+  it("offers only the fields the library fills in", () => {
+    expect(keys([from("ENCODE")])).toEqual([
+      "species",
+      "analyte class",
+      "replicate",
+      "data type",
+      "output detail",
+      "annotation",
+    ]);
+    expect(keys([from("4DN_DCIC")])).toEqual([
+      "species",
+      "replicate",
+      "data type",
+      "assay info",
+      "condition",
+      "output detail",
+    ]);
+  });
+
+  it("leaves out fields already picked", () => {
+    const edits: TagEdits = {
+      library: { species: { key: "species", on: true, values: {} } },
+      custom: [],
+    };
+    expect(keys([from("ENCODE")], edits)).not.toContain("species");
+  });
+});
+
+describe("fetchLibraryFields", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("fetches the fields for the files asked for, and marks them", async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          data: {
+            files: {
+              items: [
+                file({ localId: "a", biologicalReplicates: "2" }),
+                // Another library's file with an ID nobody asked for.
+                file({ localId: "z", biologicalReplicates: "9" }),
+              ],
+            },
+          },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const fetched = await fetchLibraryFields(
+      [file({ localId: "a" }), file({ localId: "gone", filename: "kept" })],
+      ["replicate", "species"],
+    );
+
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+        .body as string,
+    );
+    expect(body.variables.input).toEqual([{ localId: ["a", "gone"] }]);
+    expect(body.query).toContain("biologicalReplicates");
+    expect(body.query).toContain("taxonomy { name }");
+    expect(fetched.map((f) => [f.localId, f.biologicalReplicates])).toEqual([
+      ["a", "2"],
+      // Not in cfdb any more: kept as it was, marked so it isn't asked again.
+      ["gone", undefined],
+    ]);
+    expect(fetched.every((f) => f.fetchedFields?.join() === "replicate,species")).toBe(
+      true,
+    );
   });
 });

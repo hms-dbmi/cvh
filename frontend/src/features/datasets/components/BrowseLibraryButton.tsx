@@ -80,7 +80,14 @@ import {
   useCreateDatasets,
   useGetProjectDatasetTags,
 } from "../api/useDatasets";
-import { EMPTY_TAG_EDITS, fileTags, type TagEdits } from "../libraryTags";
+import {
+  EMPTY_TAG_EDITS,
+  fetchLibraryFields,
+  fileTags,
+  needsFields,
+  pickedFields,
+  type TagEdits,
+} from "../libraryTags";
 import {
   DatasetRow,
   FileTableHead,
@@ -912,7 +919,20 @@ function AddToWorkspaceButton({
       return null;
     };
 
-    const datasets = Array.from(selected.values())
+    // Picked library fields still loading for some files are fetched now,
+    // so those files aren't added without their tags.
+    let files = Array.from(selected.values());
+    const picked = pickedFields(tagEdits);
+    if (files.some((file) => needsFields(file, picked))) {
+      try {
+        files = await fetchLibraryFields(files, picked);
+      } catch {
+        toastError("Couldn’t load the selected files’ tags. Try again.");
+        return;
+      }
+    }
+
+    const datasets = files
       .map(buildDataset)
       .filter((dataset) => dataset !== null);
     if (datasets.length === 0) {
@@ -1151,6 +1171,18 @@ export default function BrowseLibraryButton({
   const { data: dccs, isLoading } = useCfdbDccs();
   const selected = tab === "browse" ? browseSelected : exploreSelected;
   const tagEdits = tab === "browse" ? browseTagEdits : exploreTagEdits;
+  // Records fetched with more library fields replace the selected ones,
+  // leaving out files unticked while they loaded.
+  const updateSelected =
+    (setSelected: React.Dispatch<React.SetStateAction<SelectedFiles>>) =>
+    (fetched: CfdbFile[]) =>
+      setSelected((prev) => {
+        const next = new Map(prev);
+        for (const file of fetched) {
+          if (next.has(file.localId)) next.set(file.localId, file);
+        }
+        return next;
+      });
 
   const resetLibrary = useCallback(() => {
     setBrowseSelected(new Map());
@@ -1283,6 +1315,7 @@ export default function BrowseLibraryButton({
                 edits: browseTagEdits,
                 onChange: setBrowseTagEdits,
                 workspaceTags,
+                onFilesChange: updateSelected(setBrowseSelected),
               }}
             />
           </Box>
@@ -1312,6 +1345,7 @@ export default function BrowseLibraryButton({
                   edits: exploreTagEdits,
                   onChange: setExploreTagEdits,
                   workspaceTags,
+                  onFilesChange: updateSelected(setExploreSelected),
                 }}
               />
             )}

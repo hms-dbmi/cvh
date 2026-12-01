@@ -97,7 +97,12 @@ function Table({
       fileIds={fileIds}
       selected={selected}
       setSelected={setSelected}
-      tagging={{ edits, onChange: setEdits, workspaceTags: [] }}
+      tagging={{
+        edits,
+        onChange: setEdits,
+        workspaceTags: [],
+        onFilesChange: vi.fn(),
+      }}
     />
   );
 }
@@ -301,6 +306,7 @@ describe("ExploreLibrary", () => {
           edits: EMPTY_TAG_EDITS,
           onChange: vi.fn(),
           workspaceTags: [],
+          onFilesChange: vi.fn(),
         }}
       />,
     );

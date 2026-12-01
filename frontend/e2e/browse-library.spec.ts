@@ -105,6 +105,7 @@ test("a tag added in the tag strip goes on every selected file", async ({
   const dialog = await selectBigwig(page);
 
   await dialog.getByRole("button", { name: "Add Tag" }).click();
+  await page.getByRole("menuitem", { name: "Your own tag…" }).click();
   // The library dialog is aria-hidden while the editor is open.
   const editor = page.getByRole("dialog", { name: "Add Tag" });
   await editor.getByLabel("Title").fill("set");
@@ -120,6 +121,27 @@ test("a tag added in the tag strip goes on every selected file", async ({
   await expect
     .poll(() => sentTags(page))
     .toContainEqual({ key: "set", tag: "my cohort" });
+});
+
+test("a field picked from the library is fetched and added as a tag", async ({
+  page,
+}) => {
+  const dialog = await selectBigwig(page);
+
+  await dialog.getByRole("button", { name: "Add Tag" }).click();
+  // The library dialog is aria-hidden while the menu is open.
+  const menu = page.getByRole("menu");
+  // 4DN doesn't fill in analyte class, so it isn't offered.
+  await expect(menu.getByRole("menuitem", { name: "analyte class" })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "species" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /^species · 1 value/ }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  await expect
+    .poll(() => sentTags(page))
+    .toContainEqual({ key: "species", tag: "Homo sapiens" });
 });
 
 test("Explore asks for AI access before showing the chat", async ({ page }) => {

@@ -497,6 +497,9 @@ const cfdbBigwigFile = {
       lab: "E2E Lab",
       anatomy: [{ name: "liver" }],
       biosamples: [],
+      // Only asked for when species is picked from Add Tag; the mock
+      // answers every files query the same way.
+      subjects: [{ taxonomy: { name: "Homo sapiens" } }],
     },
   ],
   dcc: cfdbDcc,

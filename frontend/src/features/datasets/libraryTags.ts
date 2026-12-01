@@ -1,4 +1,8 @@
-import { type CfdbFile, firstCollectionWithField } from "@/api/cfdb";
+import {
+  type CfdbFile,
+  fetchCfdbFilesByLocalIds,
+  firstCollectionWithField,
+} from "@/api/cfdb";
 import type { components } from "@/types/schema";
 
 /**
@@ -6,29 +10,10 @@ import type { components } from "@/types/schema";
  * so a workspace of library files can be filtered by what they hold.
  */
 
-export type LibraryTagKey =
-  | "assay"
-  | "biosample"
-  | "output"
-  | "target"
-  | "experiment"
-  | "lab";
+// A tag title from the library catalog below, e.g. "species".
+export type LibraryTagKey = string;
 
 export type DatasetTag = components["schemas"]["TagIn"];
-
-// The order tags are sent in. Experiment and lab are off by default: the
-// experiment mostly repeats the assay, and the lab rarely helps filtering.
-export const LIBRARY_TAG_KEYS: ReadonlyArray<{
-  key: LibraryTagKey;
-  defaultOn: boolean;
-}> = [
-  { key: "assay", defaultOn: true },
-  { key: "biosample", defaultOn: true },
-  { key: "output", defaultOn: true },
-  { key: "target", defaultOn: true },
-  { key: "experiment", defaultOn: false },
-  { key: "lab", defaultOn: false },
-];
 
 // The backend's tag values hold 255 characters, enough for cfdb's longest
 // names; a longer one is cut rather than failing the whole add.
@@ -36,31 +21,186 @@ export const MAX_TAG_LENGTH = 255;
 // And titles hold 50.
 export const MAX_KEY_LENGTH = 50;
 
-function readLibraryValue(file: CfdbFile, key: LibraryTagKey) {
-  switch (key) {
-    case "assay":
-      return file.assayType?.name;
-    case "biosample":
-      // A collection's biosamples say where its files came from; the
-      // collection's own anatomy covers ones that list no biosamples. Only
-      // the first is used: files with several are rare in cfdb.
-      return (
-        file.collections
-          ?.flatMap((c) => c.biosamples ?? [])
-          .find((b) => b.anatomy?.name?.trim())?.anatomy?.name ??
-        file.collections
-          ?.flatMap((c) => c.anatomy ?? [])
-          .find((a) => a.name?.trim())?.name
-      );
-    case "output":
-      return file.outputType;
-    case "target":
-      return firstCollectionWithField(file, "experimentTarget");
-    case "experiment":
-      return firstCollectionWithField(file, "experimentType");
-    case "lab":
-      return firstCollectionWithField(file, "lab");
-  }
+export type LibraryField = {
+  // The tag title users see.
+  key: LibraryTagKey;
+  // Applied without the user doing anything.
+  defaultOn: boolean;
+  // Fetched with every file listing. The rest cost a request, so they're
+  // fetched for the selected files only, once someone picks them.
+  listed: boolean;
+  // What to ask cfdb for, under a file, to read an on-demand field.
+  fields?: string;
+  // The libraries (cfdb's DCC abbreviations) that fill in an on-demand
+  // field; it isn't offered for others. None: offered for every library.
+  dccs?: string[];
+  read: (file: CfdbFile) => string | null | undefined;
+};
+
+const firstNamed = (names: (string | null | undefined)[] = []) =>
+  names.find((name) => name?.trim());
+
+/**
+ * The cfdb fields files can be tagged with, in the order tags are sent and
+ * shown. Experiment and lab are off by default: the experiment mostly repeats
+ * the assay, and the lab rarely helps filtering. The on-demand ones were
+ * picked by how well ENCODE and 4DN fill them in (cfdb, December 2026); one
+ * that only one of them fills in names it in `dccs`.
+ */
+export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
+  { key: "assay", defaultOn: true, listed: true, read: (f) => f.assayType?.name },
+  {
+    key: "biosample",
+    defaultOn: true,
+    listed: true,
+    // A collection's biosamples say where its files came from; the
+    // collection's own anatomy covers ones that list no biosamples. Only the
+    // first is used: files with several are rare in cfdb.
+    read: (f) =>
+      firstNamed(
+        f.collections?.flatMap((c) => c.biosamples ?? []).map((b) => b.anatomy?.name),
+      ) ??
+      firstNamed(f.collections?.flatMap((c) => c.anatomy ?? []).map((a) => a.name)),
+  },
+  { key: "output", defaultOn: true, listed: true, read: (f) => f.outputType },
+  {
+    key: "target",
+    defaultOn: true,
+    listed: true,
+    read: (f) => firstCollectionWithField(f, "experimentTarget"),
+  },
+  {
+    key: "experiment",
+    defaultOn: false,
+    listed: true,
+    read: (f) => firstCollectionWithField(f, "experimentType"),
+  },
+  {
+    key: "lab",
+    defaultOn: false,
+    listed: true,
+    read: (f) => firstCollectionWithField(f, "lab"),
+  },
+  {
+    key: "species",
+    defaultOn: false,
+    listed: false,
+    fields:
+      "collections { subjects { taxonomy { name } } biosamples { subjects { taxonomy { name } } } }",
+    // The collection's subjects, else its biosamples'.
+    read: (f) =>
+      firstNamed(
+        f.collections?.flatMap((c) => [
+          ...(c.subjects ?? []),
+          ...(c.biosamples ?? []).flatMap((b) => b.subjects ?? []),
+        ]).map((s) => s.taxonomy?.name),
+      ),
+  },
+  {
+    key: "analyte class",
+    defaultOn: false,
+    listed: false,
+    dccs: ["ENCODE"],
+    fields: "collections { analyteClass }",
+    read: (f) => firstCollectionWithField(f, "analyteClass"),
+  },
+  {
+    key: "replicate",
+    defaultOn: false,
+    listed: false,
+    fields: "biologicalReplicates",
+    // 4DN writes "1," for replicate 1.
+    read: (f) => f.biologicalReplicates?.replace(/[\s,]+$/, ""),
+  },
+  {
+    key: "data type",
+    defaultOn: false,
+    listed: false,
+    fields: "dataType { name }",
+    read: (f) => f.dataType?.name,
+  },
+  {
+    key: "assay info",
+    defaultOn: false,
+    listed: false,
+    dccs: ["4DN_DCIC"],
+    fields: "assayInfo",
+    read: (f) => f.assayInfo,
+  },
+  {
+    key: "condition",
+    defaultOn: false,
+    listed: false,
+    dccs: ["4DN_DCIC"],
+    fields: "condition",
+    read: (f) => f.condition,
+  },
+  {
+    key: "output detail",
+    defaultOn: false,
+    listed: false,
+    fields: "outputTypeDetail",
+    read: (f) => f.outputTypeDetail,
+  },
+  {
+    key: "annotation",
+    defaultOn: false,
+    listed: false,
+    dccs: ["ENCODE"],
+    fields: "genomeAnnotation",
+    read: (f) => f.genomeAnnotation,
+  },
+];
+
+const fieldFor = (key: LibraryTagKey) =>
+  LIBRARY_FIELDS.find((field) => field.key === key);
+
+/** The on-demand fields the user can still pick for these files. */
+export function pickableFields(
+  files: CfdbFile[],
+  edits: TagEdits,
+): LibraryField[] {
+  return LIBRARY_FIELDS.filter(
+    (field) =>
+      !field.listed &&
+      !edits.library[field.key] &&
+      (!field.dccs ||
+        files.some((file) => field.dccs?.includes(file.dcc.dccAbbreviation))),
+  );
+}
+
+/** The on-demand fields the user has picked: ones with an edit. */
+export function pickedFields(edits: TagEdits): LibraryTagKey[] {
+  return LIBRARY_FIELDS.filter(
+    (field) => !field.listed && edits.library[field.key],
+  ).map((field) => field.key);
+}
+
+/** Whether a file's record still lacks some of these on-demand fields. */
+export const needsFields = (file: CfdbFile, keys: LibraryTagKey[]) =>
+  keys.some((key) => !file.fetchedFields?.includes(key));
+
+/**
+ * The files' records again with these on-demand fields, marked as fetched.
+ * The records come back whole, so ask for every picked field each time.
+ * Files cfdb no longer has keep their record, marked too, so they aren't
+ * asked for again.
+ */
+export async function fetchLibraryFields(
+  files: CfdbFile[],
+  keys: LibraryTagKey[],
+): Promise<CfdbFile[]> {
+  const extra = keys.map((key) => fieldFor(key)?.fields ?? "").join("\n");
+  const fetched = await fetchCfdbFilesByLocalIds(
+    files.map((file) => file.localId),
+    extra,
+  );
+  // The lookup isn't scoped to one library; keep only the files asked for.
+  const byId = new Map(fetched.map((file) => [file.localId, file]));
+  return files.map((file) => ({
+    ...(byId.get(file.localId) ?? file),
+    fetchedFields: keys,
+  }));
 }
 
 /** The file's value for a tag key, ready to send, or null if it has none. */
@@ -70,7 +210,8 @@ export function libraryTagValue(
 ): string | null {
   // Trimmed again after the cut, so a cut at a space doesn't make a tag that
   // differs from the same text only by a trailing space.
-  const value = readLibraryValue(file, key)
+  const value = fieldFor(key)
+    ?.read(file)
     ?.trim()
     .slice(0, MAX_TAG_LENGTH)
     .trimEnd();
@@ -104,8 +245,10 @@ export function resolveLibraryKey(
   edits: TagEdits,
   key: LibraryTagKey,
 ): LibraryKeyEdit {
-  const defaultOn = LIBRARY_TAG_KEYS.find((k) => k.key === key)?.defaultOn;
-  return edits.library[key] ?? { key, on: !!defaultOn, values: {} };
+  // A key not in the catalog (an edit from an older catalog) is off.
+  return (
+    edits.library[key] ?? { key, on: !!fieldFor(key)?.defaultOn, values: {} }
+  );
 }
 
 /**
@@ -149,7 +292,7 @@ export function fileTags(
   file: CfdbFile,
   edits: TagEdits = EMPTY_TAG_EDITS,
 ): DatasetTag[] {
-  const tags = LIBRARY_TAG_KEYS.flatMap(({ key }) => {
+  const tags = LIBRARY_FIELDS.flatMap(({ key }) => {
     const tag = resolvedLibraryTag(file, key, edits);
     const name = resolveLibraryKey(edits, key).key.trim();
     return tag && name ? [{ key: name, tag }] : [];
@@ -205,7 +348,7 @@ function appliedTitles(
 ): string[] {
   const list = [...files];
   const titles: string[] = [];
-  for (const { key } of LIBRARY_TAG_KEYS) {
+  for (const { key } of LIBRARY_FIELDS) {
     if (key !== except && list.some((f) => resolvedLibraryTag(f, key, edits))) {
       titles.push(resolveLibraryKey(edits, key).key.trim());
     }

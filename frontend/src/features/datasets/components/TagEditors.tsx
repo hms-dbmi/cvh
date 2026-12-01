@@ -158,6 +158,11 @@ export function LibraryTagEditor({
               ))}
             </TableBody>
           </Table>
+          {rows.length === 0 && (
+            <Typography variant="body2" color="text.secondary">
+              None of the selected files have this in the library.
+            </Typography>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions>
