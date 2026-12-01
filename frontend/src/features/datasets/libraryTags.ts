@@ -32,7 +32,9 @@ export const LIBRARY_TAG_KEYS: ReadonlyArray<{
 
 // The backend's tag values hold 255 characters, enough for cfdb's longest
 // names; a longer one is cut rather than failing the whole add.
-const MAX_TAG_LENGTH = 255;
+export const MAX_TAG_LENGTH = 255;
+// And titles hold 50.
+export const MAX_KEY_LENGTH = 50;
 
 function readLibraryValue(file: CfdbFile, key: LibraryTagKey) {
   switch (key) {
@@ -75,12 +77,153 @@ export function libraryTagValue(
   return value || null;
 }
 
+/**
+ * What the user changed before adding. Only changes are kept: values and
+ * counts come from the selected files each time, so they follow the selection.
+ */
+// One library value: whether it's applied, and the tag it becomes.
+export type TagValueEdit = { on: boolean; tag: string };
+export type LibraryKeyEdit = {
+  // The key's name, which the user can change ("biosample" → "cell line").
+  key: string;
+  on: boolean;
+  // By the library's value. Two values renamed alike become one tag.
+  values: Record<string, TagValueEdit>;
+};
+// A tag the user adds, applied to every selected file.
+export type CustomTag = { key: string; tag: string; on: boolean };
+export type TagEdits = {
+  library: Partial<Record<LibraryTagKey, LibraryKeyEdit>>;
+  custom: CustomTag[];
+};
+
+export const EMPTY_TAG_EDITS: TagEdits = { library: {}, custom: [] };
+
+/** A library key with the user's changes, or its defaults. */
+export function resolveLibraryKey(
+  edits: TagEdits,
+  key: LibraryTagKey,
+): LibraryKeyEdit {
+  const defaultOn = LIBRARY_TAG_KEYS.find((k) => k.key === key)?.defaultOn;
+  return edits.library[key] ?? { key, on: !!defaultOn, values: {} };
+}
+
+// The tag a file's value becomes, whether or not its key is applied.
+function valueTag(
+  file: CfdbFile,
+  key: LibraryTagKey,
+  edit: LibraryKeyEdit,
+): string | null {
+  const value = libraryTagValue(file, key);
+  if (!value) return null;
+  const valueEdit = edit.values[value];
+  if (valueEdit?.on === false) return null;
+  return valueEdit?.tag.trim() || value;
+}
+
+/** The tag a file gets for a library key, or null if it gets none. */
+export function resolvedLibraryTag(
+  file: CfdbFile,
+  key: LibraryTagKey,
+  edits: TagEdits,
+): string | null {
+  const edit = resolveLibraryKey(edits, key);
+  return edit.on ? valueTag(file, key, edit) : null;
+}
+
 /** The tags a library file is added with. */
-export function fileTags(file: CfdbFile): DatasetTag[] {
-  return LIBRARY_TAG_KEYS.filter(({ defaultOn }) => defaultOn).flatMap(
-    ({ key }) => {
-      const tag = libraryTagValue(file, key);
-      return tag ? [{ key, tag }] : [];
-    },
+export function fileTags(
+  file: CfdbFile,
+  edits: TagEdits = EMPTY_TAG_EDITS,
+): DatasetTag[] {
+  const tags = LIBRARY_TAG_KEYS.flatMap(({ key }) => {
+    const tag = resolvedLibraryTag(file, key, edits);
+    const name = resolveLibraryKey(edits, key).key.trim();
+    return tag && name ? [{ key: name, tag }] : [];
+  });
+  for (const custom of edits.custom) {
+    const key = custom.key.trim();
+    const tag = custom.tag.trim();
+    if (custom.on && key && tag) tags.push({ key, tag });
+  }
+  // A renamed key can land on one already sent; send each pair once.
+  return tags.filter(
+    (t, i) => tags.findIndex((u) => u.key === t.key && u.tag === t.tag) === i,
   );
+}
+
+/** Each library value among the files and how many files have it. */
+export function valueCounts(
+  files: Iterable<CfdbFile>,
+  key: LibraryTagKey,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const file of files) {
+    const value = libraryTagValue(file, key);
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** How many different tags a library key gives the files, applied or not. */
+export function distinctTagCount(
+  files: Iterable<CfdbFile>,
+  key: LibraryTagKey,
+  edits: TagEdits,
+): number {
+  const edit = resolveLibraryKey(edits, key);
+  const tags = new Set<string>();
+  for (const file of files) {
+    const tag = valueTag(file, key, edit);
+    if (tag) tags.add(tag);
+  }
+  return tags.size;
+}
+
+export const normalizeKey = (key: string) => key.trim().toLowerCase();
+
+/**
+ * The keys the files would be tagged with, normalized, leaving out one
+ * custom tag (the one being edited, so it doesn't clash with itself).
+ */
+export function appliedKeys(
+  files: Iterable<CfdbFile>,
+  edits: TagEdits,
+  exceptCustomIndex?: number,
+): Set<string> {
+  const list = [...files];
+  const keys = new Set<string>();
+  for (const { key } of LIBRARY_TAG_KEYS) {
+    if (list.some((file) => resolvedLibraryTag(file, key, edits))) {
+      keys.add(normalizeKey(resolveLibraryKey(edits, key).key));
+    }
+  }
+  edits.custom.forEach((custom, i) => {
+    if (custom.on && i !== exceptCustomIndex && custom.tag.trim()) {
+      keys.add(normalizeKey(custom.key));
+    }
+  });
+  keys.delete("");
+  return keys;
+}
+
+// The most common value, the first seen on a tie.
+function mostCommon(counts: Map<string, number>): string | undefined {
+  let best: string | undefined;
+  for (const [value, count] of counts) {
+    if (best === undefined || count > (counts.get(best) ?? 0)) best = value;
+  }
+  return best;
+}
+
+/** A name for a selection, from its most common assay and biosample. */
+export function suggestedSetTag(files: Iterable<CfdbFile>): string {
+  const list = [...files];
+  return [
+    mostCommon(valueCounts(list, "biosample")),
+    mostCommon(valueCounts(list, "assay")),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, MAX_TAG_LENGTH);
 }

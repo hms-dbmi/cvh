@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { gotoWorkspace, readRequests } from "./_helpers";
 
 const PROJECT_ID = "00000000-0000-0000-0000-000000000010";
@@ -57,6 +57,69 @@ test("adding a bigwig from the data library posts it to /api/datasets/bulk with 
         ],
       },
     });
+});
+
+// Opens the 4DN library and ticks the bigwig, so the tag strip shows.
+async function selectBigwig(page: Page) {
+  await gotoWorkspace(page, PROJECT_ID);
+  await page.getByRole("button", { name: "Browse Library" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("4D NUCLEOME DATA COORDINATION").click();
+  await dialog
+    .getByRole("row")
+    .filter({ hasText: "e2e-track.bigwig" })
+    .getByRole("checkbox")
+    .check();
+  await expect(
+    dialog.getByText("Tags for the 1 selected dataset"),
+  ).toBeVisible();
+  return dialog;
+}
+
+// The tags the bulk add sent for its one file, once it's been sent.
+async function sentTags(page: Page) {
+  const add = (await readRequests(page)).find(
+    (r) => r.method === "POST" && r.path === "/api/datasets/bulk",
+  );
+  const body = add?.body as { datasets: { tags: unknown[] }[] } | undefined;
+  return body?.datasets[0].tags;
+}
+
+test("a tag unticked in the tag strip isn't added", async ({ page }) => {
+  const dialog = await selectBigwig(page);
+
+  await dialog.getByRole("checkbox", { name: "Apply assay" }).uncheck();
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  await expect
+    .poll(() => sentTags(page))
+    .toEqual([
+      { key: "biosample", tag: "liver" },
+      { key: "output", tag: "contact matrix" },
+    ]);
+});
+
+test("a tag added in the tag strip goes on every selected file", async ({
+  page,
+}) => {
+  const dialog = await selectBigwig(page);
+
+  await dialog.getByRole("button", { name: "Add Tag" }).click();
+  // The library dialog is aria-hidden while the editor is open.
+  const editor = page.getByRole("dialog", { name: "Add Tag" });
+  await editor.getByLabel("Title").fill("set");
+  await editor.getByLabel("Value").fill("my cohort");
+  await editor.getByRole("button", { name: "Add Tag" }).click();
+  await expect(editor).toBeHidden();
+
+  await expect(
+    dialog.getByRole("checkbox", { name: "Apply set" }),
+  ).toBeChecked();
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  await expect
+    .poll(() => sentTags(page))
+    .toContainEqual({ key: "set", tag: "my cohort" });
 });
 
 test("Explore asks for AI access before showing the chat", async ({ page }) => {

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { CfdbCollection, CfdbFile } from "@/api/cfdb";
-import { fileTags, libraryTagValue } from "./libraryTags";
+import {
+  appliedKeys,
+  distinctTagCount,
+  EMPTY_TAG_EDITS,
+  fileTags,
+  libraryTagValue,
+  suggestedSetTag,
+  type TagEdits,
+  valueCounts,
+} from "./libraryTags";
 
 const collection = (fields: Partial<CfdbCollection> = {}): CfdbCollection => ({
   localId: "c1",
@@ -83,5 +92,121 @@ describe("fileTags", () => {
     expect(fileTags(file({ assayType: { id: "a", name: "Hi-C" } }))).toEqual([
       { key: "assay", tag: "Hi-C" },
     ]);
+  });
+
+  it("leaves out keys turned off and adds ones turned on", () => {
+    const edits: TagEdits = {
+      library: {
+        output: { key: "output", on: false, values: {} },
+        lab: { key: "lab", on: true, values: {} },
+      },
+      custom: [],
+    };
+    expect(fileTags(chipSeq, edits).map((t) => t.key)).toEqual([
+      "assay",
+      "biosample",
+      "target",
+      "lab",
+    ]);
+  });
+
+  it("renames keys and values, and skips values turned off", () => {
+    const edits: TagEdits = {
+      library: {
+        biosample: {
+          key: "cell line",
+          on: true,
+          values: { "IMR-90": { on: true, tag: "IMR90" } },
+        },
+        assay: {
+          key: "assay",
+          on: true,
+          values: { "ChIP-seq": { on: false, tag: "ChIP-seq" } },
+        },
+      },
+      custom: [],
+    };
+    const tags = fileTags(chipSeq, edits);
+    expect(tags).toContainEqual({ key: "cell line", tag: "IMR90" });
+    expect(tags.some((t) => t.key === "assay")).toBe(false);
+  });
+
+  it("adds custom tags that are on, trimmed, and each pair once", () => {
+    const edits: TagEdits = {
+      library: { assay: { key: "set", on: true, values: {} } },
+      custom: [
+        { key: " set ", tag: " ChIP-seq ", on: true },
+        { key: "batch", tag: "2", on: false },
+        { key: "", tag: "no key", on: true },
+      ],
+    };
+    const sets = fileTags(chipSeq, edits).filter((t) => t.key === "set");
+    expect(sets).toEqual([{ key: "set", tag: "ChIP-seq" }]);
+  });
+});
+
+const imr90 = (assay: string) =>
+  file({
+    assayType: { id: "a", name: assay },
+    collections: [collection({ anatomy: [{ name: "IMR-90" }] })],
+  });
+
+describe("counts", () => {
+  const files = [imr90("ChIP-seq"), imr90("Bru-seq"), imr90("ChIP-seq")];
+
+  it("counts files per library value", () => {
+    expect([...valueCounts(files, "assay")]).toEqual([
+      ["ChIP-seq", 2],
+      ["Bru-seq", 1],
+    ]);
+  });
+
+  it("counts two values renamed alike as one tag", () => {
+    expect(distinctTagCount(files, "assay", EMPTY_TAG_EDITS)).toBe(2);
+    const merged: TagEdits = {
+      library: {
+        assay: {
+          key: "assay",
+          on: true,
+          values: { "Bru-seq": { on: true, tag: "ChIP-seq" } },
+        },
+      },
+      custom: [],
+    };
+    expect(distinctTagCount(files, "assay", merged)).toBe(1);
+  });
+});
+
+describe("appliedKeys", () => {
+  const edits: TagEdits = {
+    library: { biosample: { key: "Cell Line", on: true, values: {} } },
+    custom: [{ key: "Set", tag: "a", on: true }],
+  };
+
+  it("lists the keys the files would be tagged with, normalized", () => {
+    expect([...appliedKeys([imr90("Hi-C")], edits)].sort()).toEqual([
+      "assay",
+      "cell line",
+      "set",
+    ]);
+  });
+
+  it("leaves out the custom tag being edited", () => {
+    expect(appliedKeys([imr90("Hi-C")], edits, 0).has("set")).toBe(false);
+  });
+});
+
+describe("suggestedSetTag", () => {
+  it("names a selection by its most common biosample and assay", () => {
+    expect(
+      suggestedSetTag([imr90("Bru-seq"), imr90("ChIP-seq"), imr90("ChIP-seq")]),
+    ).toBe("IMR-90 ChIP-seq");
+  });
+
+  it("takes the first seen on a tie, and is empty with nothing to go on", () => {
+    expect(suggestedSetTag([imr90("Bru-seq"), imr90("ChIP-seq")])).toBe(
+      "IMR-90 Bru-seq",
+    );
+    expect(suggestedSetTag([file()])).toBe("");
   });
 });

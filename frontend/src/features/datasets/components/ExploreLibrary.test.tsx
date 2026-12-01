@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type CfdbFile, fetchCfdbFilesByLocalIds } from "@/api/cfdb";
 import { YacSignInRequired } from "@/features/profile/api/useYacAccess";
 import type { DccType } from "../../../../cfdb-types";
+import { EMPTY_TAG_EDITS } from "../libraryTags";
+import type { SelectedFiles } from "./CfdbFileTable";
 import ExploreLibrary, {
   ExploreFileTable,
   exploreSummary,
@@ -42,6 +44,7 @@ const bigwig = {
   localId: "f-bigwig",
   filename: "a.bigwig",
   fileFormat: { id: "format:3006", name: "BigWig" },
+  assayType: { id: "assay", name: "Hi-C" },
   dcc,
 } as unknown as CfdbFile;
 // FASTQ has no Gosling file type, so it's listed but can't be selected.
@@ -77,12 +80,14 @@ describe("exploreSummary", () => {
 });
 
 function Table({ fileIds }: { fileIds: string[] }) {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<SelectedFiles>(new Map());
+  const [edits, setEdits] = useState(EMPTY_TAG_EDITS);
   return (
     <ExploreFileTable
       fileIds={fileIds}
-      selectedIds={selectedIds}
-      setSelectedIds={setSelectedIds}
+      selected={selected}
+      setSelected={setSelected}
+      tagging={{ edits, onChange: setEdits, workspaceTags: [] }}
     />
   );
 }
@@ -120,6 +125,22 @@ describe("ExploreFileTable", () => {
     expect(await rowFor("b.fastq")).toBeDisabled();
     fireEvent.click(bigwigBox);
     expect(bigwigBox).toBeChecked();
+  });
+
+  it("shows the selection's tags, as chips while they're applied", async () => {
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, fastq]));
+    renderTable();
+
+    const isChip = (el: HTMLElement) => !!el.closest(".MuiChip-root");
+    expect(isChip(await screen.findByText("Hi-C"))).toBe(false);
+    expect(screen.queryByText(/Tags for the/)).not.toBeInTheDocument();
+
+    fireEvent.click(await rowFor("a.bigwig"));
+    expect(screen.getByText(/Tags for the 1 selected dataset/)).toBeVisible();
+    expect(isChip(screen.getByText("Hi-C"))).toBe(true);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Apply assay" }));
+    expect(isChip(screen.getByText("Hi-C"))).toBe(false);
   });
 
   it("selects all only the files CVH can visualize", async () => {
@@ -227,8 +248,13 @@ describe("ExploreLibrary", () => {
         selectingIds={null}
         onFileIdsChange={vi.fn()}
         onConversationChange={vi.fn()}
-        selectedIds={new Set()}
-        setSelectedIds={vi.fn()}
+        selected={new Map()}
+        setSelected={vi.fn()}
+        tagging={{
+          edits: EMPTY_TAG_EDITS,
+          onChange: vi.fn(),
+          workspaceTags: [],
+        }}
       />,
     );
 

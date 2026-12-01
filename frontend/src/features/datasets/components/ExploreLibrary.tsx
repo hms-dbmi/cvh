@@ -9,6 +9,7 @@ import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import {
+  type CfdbFile,
   fetchCfdbFilesByLocalIds,
   getDccShortName,
   isCfdbFileSupported,
@@ -27,7 +28,14 @@ import {
 } from "@/features/profile/components/AiUsage";
 import plural from "@/utils/plural";
 import type { DccType } from "../../../../cfdb-types";
-import { DatasetRow, FileTableHead, MAX_ADD_FILES } from "./CfdbFileTable";
+import { suggestedSetTag } from "../libraryTags";
+import {
+  DatasetRow,
+  FileTableHead,
+  MAX_ADD_FILES,
+  type SelectedFiles,
+} from "./CfdbFileTable";
+import TagStrip, { type Tagging } from "./TagStrip";
 
 const ExploreChat = lazy(() => import("./ExploreChat"));
 
@@ -62,15 +70,17 @@ export default function ExploreLibrary({
   selectingIds,
   onFileIdsChange,
   onConversationChange,
-  selectedIds,
-  setSelectedIds,
+  selected,
+  setSelected,
+  tagging,
 }: {
   dcc: DccType;
   selectingIds: string[] | null;
   onFileIdsChange: (fileIds: string[] | null) => void;
   onConversationChange: (hasConversation: boolean) => void;
-  selectedIds: Set<string>;
-  setSelectedIds: React.Dispatch<React.SetStateAction<Set<string>>>;
+  selected: SelectedFiles;
+  setSelected: React.Dispatch<React.SetStateAction<SelectedFiles>>;
+  tagging: Tagging;
 }) {
   const { data: access } = useGetYacAccess();
   const approved = access?.status === "approved";
@@ -133,8 +143,9 @@ export default function ExploreLibrary({
       {selectingIds && (
         <ExploreFileTable
           fileIds={selectingIds}
-          selectedIds={selectedIds}
-          setSelectedIds={setSelectedIds}
+          selected={selected}
+          setSelected={setSelected}
+          tagging={tagging}
         />
       )}
     </Stack>
@@ -143,12 +154,14 @@ export default function ExploreLibrary({
 
 export function ExploreFileTable({
   fileIds,
-  selectedIds,
-  setSelectedIds,
+  selected,
+  setSelected,
+  tagging,
 }: {
   fileIds: string[];
-  selectedIds: Set<string>;
-  setSelectedIds: React.Dispatch<React.SetStateAction<Set<string>>>;
+  selected: SelectedFiles;
+  setSelected: React.Dispatch<React.SetStateAction<SelectedFiles>>;
+  tagging: Tagging;
 }) {
   const {
     data: files,
@@ -175,32 +188,35 @@ export function ExploreFileTable({
   }, [files, fileIds]);
 
   // Same rule as Browse: only formats CVH can visualize are selectable.
-  const selectableIds = useMemo(
-    () => new Set(listed.filter(isCfdbFileSupported).map((f) => f.localId)),
+  const selectable = useMemo(
+    () =>
+      new Map(
+        listed.filter(isCfdbFileSupported).map((f) => [f.localId, f] as const),
+      ),
     [listed],
   );
 
   const handleToggle = useCallback(
-    (id: string) => {
-      if (!selectableIds.has(id)) return;
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) {
-          next.delete(id);
+    (file: CfdbFile) => {
+      if (!selectable.has(file.localId)) return;
+      setSelected((prev) => {
+        const next = new Map(prev);
+        if (next.has(file.localId)) {
+          next.delete(file.localId);
         } else {
-          next.add(id);
+          next.set(file.localId, file);
         }
         return next;
       });
     },
-    [selectableIds, setSelectedIds],
+    [selectable, setSelected],
   );
 
   const handleToggleAll = useCallback(() => {
-    setSelectedIds((prev) =>
-      prev.size === selectableIds.size ? new Set() : new Set(selectableIds),
+    setSelected((prev) =>
+      prev.size === selectable.size ? new Map() : new Map(selectable),
     );
-  }, [selectableIds, setSelectedIds]);
+  }, [selectable, setSelected]);
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const handleToggleExpanded = useCallback((id: string) => {
@@ -240,12 +256,18 @@ export function ExploreFileTable({
             : `${plural(missing, "file")} matched in Explore ${missing === 1 ? "isn’t" : "aren’t"} in the library right now.`}
         </Typography>
       )}
+      <TagStrip
+        files={[...selected.values()]}
+        tagging={tagging}
+        // A name for what the chat found, for a tag the user adds.
+        newTag={{ key: "set", tag: suggestedSetTag(selected.values()) }}
+      />
       {/* Never shorter than a few rows; very short windows scroll instead. */}
       <TableContainer sx={{ flex: 1, minHeight: 240, overflow: "auto" }}>
         <Table size="small" stickyHeader sx={{ minWidth: 1200 }}>
           <FileTableHead
-            selectableCount={selectableIds.size}
-            selectedCount={selectedIds.size}
+            selectableCount={selectable.size}
+            selectedCount={selected.size}
             onToggleAll={handleToggleAll}
           />
           <TableBody>
@@ -253,14 +275,15 @@ export function ExploreFileTable({
               <DatasetRow
                 key={file.localId}
                 file={file}
-                selected={selectedIds.has(file.localId)}
-                disabled={!selectableIds.has(file.localId)}
+                selected={selected.has(file.localId)}
+                disabled={!selectable.has(file.localId)}
                 expanded={expandedIds.has(file.localId)}
                 onToggle={handleToggle}
                 onToggleExpanded={handleToggleExpanded}
                 // At most 100 rows, so no virtualizer to measure for.
                 measureRef={noop}
                 dataIndex={index}
+                tagEdits={tagging.edits}
               />
             ))}
           </TableBody>

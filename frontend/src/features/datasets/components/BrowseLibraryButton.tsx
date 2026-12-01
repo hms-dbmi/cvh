@@ -58,7 +58,6 @@ import {
   CFDB_PROCESSED_FILE_TYPE,
   CFDB_TO_GOSLING_FILE_TYPE,
   type CfdbFile,
-  fetchCfdbFilesByLocalIds,
   getCfdbDccSlug,
   getDccAccessionExample,
   getDccShortName,
@@ -77,15 +76,20 @@ import type { components } from "../../../types/schema";
 import plural from "../../../utils/plural";
 import { yacConfigured } from "../../profile/api/useYacAccess";
 import { useGetProject } from "../../projects/api/useProjects";
-import { useCreateDatasets } from "../api/useDatasets";
-import { fileTags } from "../libraryTags";
+import {
+  useCreateDatasets,
+  useGetProjectDatasetTags,
+} from "../api/useDatasets";
+import { EMPTY_TAG_EDITS, fileTags, type TagEdits } from "../libraryTags";
 import {
   DatasetRow,
   FileTableHead,
   MAX_ADD_FILES,
+  type SelectedFiles,
   toggleAllInView,
 } from "./CfdbFileTable";
 import ExploreLibrary, { exploreSummary } from "./ExploreLibrary";
+import TagStrip, { type Tagging } from "./TagStrip";
 
 function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
   return (
@@ -362,12 +366,14 @@ function FilterDropdown({
 
 function DccDetailView({
   dcc,
-  selectedIds,
-  setSelectedIds,
+  selected,
+  setSelected,
+  tagging,
 }: {
   dcc: DccType;
-  selectedIds: Set<string>;
-  setSelectedIds: React.Dispatch<React.SetStateAction<Set<string>>>;
+  selected: SelectedFiles;
+  setSelected: React.Dispatch<React.SetStateAction<SelectedFiles>>;
+  tagging: Tagging;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [assemblyFilters, setAssemblyFilters] = useState<Set<string>>(
@@ -490,43 +496,43 @@ function DccDetailView({
   );
 
   const { toastInfo } = useSnackbarActions();
-  const atLimit = selectedIds.size >= MAX_ADD_FILES;
+  const atLimit = selected.size >= MAX_ADD_FILES;
 
   const handleToggle = useCallback(
-    (id: string) => {
+    (file: CfdbFile) => {
       // Defensive: ignore toggles on unsupported rows even if a future
       // call site forgets to gate the click.
-      if (!selectableIds.has(id)) return;
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) {
-          next.delete(id);
+      if (!selectableIds.has(file.localId)) return;
+      setSelected((prev) => {
+        const next = new Map(prev);
+        if (next.has(file.localId)) {
+          next.delete(file.localId);
         } else if (next.size < MAX_ADD_FILES) {
-          next.add(id);
+          next.set(file.localId, file);
         }
         return next;
       });
     },
-    [selectableIds, setSelectedIds],
+    [selectableIds, setSelected],
   );
 
   const handleToggleAll = useCallback(() => {
     const { next, leftOut } = toggleAllInView(
-      selectedIds,
-      selectableFiles.map((f) => f.localId),
+      selected,
+      selectableFiles.map((f): [string, CfdbFile] => [f.localId, f]),
     );
-    setSelectedIds(next);
+    setSelected(next);
     if (leftOut > 0) {
       toastInfo(
         `You can add up to ${MAX_ADD_FILES} files at a time; ${plural(leftOut, "file")} ${leftOut === 1 ? "wasn't" : "weren't"} selected.`,
       );
     }
-  }, [selectableFiles, selectedIds, setSelectedIds, toastInfo]);
+  }, [selectableFiles, selected, setSelected, toastInfo]);
 
   // The header checkbox shows the rows in view, not picks under other filters.
   const selectedInView = useMemo(
-    () => selectableFiles.filter((f) => selectedIds.has(f.localId)).length,
-    [selectableFiles, selectedIds],
+    () => selectableFiles.filter((f) => selected.has(f.localId)).length,
+    [selectableFiles, selected],
   );
 
   // Quick Dataset ID Lookup card is collapsible — starts open so the
@@ -718,6 +724,12 @@ function DccDetailView({
           )}
         </Stack>
 
+        {selected.size > 0 && (
+          <Box sx={{ mb: 2 }}>
+            <TagStrip files={[...selected.values()]} tagging={tagging} />
+          </Box>
+        )}
+
         {isLoading ? (
           <Stack alignItems="center" py={4}>
             <CircularProgress />
@@ -761,17 +773,18 @@ function DccDetailView({
                     <DatasetRow
                       key={file.localId}
                       file={file}
-                      selected={selectedIds.has(file.localId)}
+                      selected={selected.has(file.localId)}
                       // At the limit, only already-ticked rows can change.
                       disabled={
                         !selectableIds.has(file.localId) ||
-                        (atLimit && !selectedIds.has(file.localId))
+                        (atLimit && !selected.has(file.localId))
                       }
                       expanded={expandedIds.has(file.localId)}
                       onToggle={handleToggle}
                       onToggleExpanded={handleToggleExpanded}
                       measureRef={rowVirtualizer.measureElement}
                       dataIndex={virtualRow.index}
+                      tagEdits={tagging.edits}
                     />
                   );
                 })}
@@ -796,46 +809,24 @@ function DccDetailView({
 type NewDataset = components["schemas"]["DatasetsBulkIn"]["datasets"][number];
 
 function AddToWorkspaceButton({
-  selectedIds,
+  projectId,
+  selected,
+  tagEdits,
   onDone,
 }: {
-  selectedIds: Set<string>;
+  projectId: string;
+  selected: SelectedFiles;
+  tagEdits: TagEdits;
   onDone: () => void;
 }) {
   const { mutateAsync: createDatasets } = useCreateDatasets();
   const [adding, setAdding] = useState(false);
   const { toastError } = useSnackbarActions();
-  // The Browse Library opens from a workspace page, and adds to that
-  // workspace. Its page has already loaded it, so the name is cached.
-  const { projectId = "" } = useParams({ strict: false });
+  // The workspace's page has already loaded it, so the name is cached.
   const { data: workspace } = useGetProject(projectId);
 
   const handleAdd = useCallback(async () => {
-    if (!projectId || selectedIds.size === 0) return;
-
-    // Selection can include files that aren't in the currently-rendered
-    // page of `useCfdbDccFiles`, so ask CFDB for the full set by id.
-    let fetched: CfdbFile[] = [];
-    try {
-      fetched = await fetchCfdbFilesByLocalIds(Array.from(selectedIds));
-    } catch {
-      // Handled below as files that didn't come back.
-    }
-    // Only the files asked for, once each: the lookup isn't scoped to one
-    // library, so another library's file with the same ID can come back.
-    const found = new Map(
-      fetched
-        .filter((file) => selectedIds.has(file.localId))
-        .map((file) => [file.localId, file]),
-    );
-    // Keep the dialog as it is if cfdb couldn't return every file: closing
-    // would throw away the selection, and an Explore conversation with it.
-    if (found.size < selectedIds.size) {
-      toastError(
-        "Couldn’t load the selected files from the library. Try again.",
-      );
-      return;
-    }
+    if (!projectId || selected.size === 0) return;
 
     const buildDataset = (file: CfdbFile): NewDataset | null => {
       // Dataset names are capped at 100 characters; one longer filename
@@ -851,7 +842,7 @@ function AddToWorkspaceButton({
           | "mm10"
           | "mm9"
           | "unknown") ?? "unknown";
-      const tags = fileTags(file);
+      const tags = fileTags(file, tagEdits);
 
       // TSV format ID
       const isTsv = file.fileFormat?.id === "format:3475";
@@ -921,7 +912,7 @@ function AddToWorkspaceButton({
       return null;
     };
 
-    const datasets = Array.from(found.values())
+    const datasets = Array.from(selected.values())
       .map(buildDataset)
       .filter((dataset) => dataset !== null);
     if (datasets.length === 0) {
@@ -945,7 +936,7 @@ function AddToWorkspaceButton({
       return; // The hook's error toast says what happened.
     }
     onDone();
-  }, [projectId, selectedIds, createDatasets, onDone, toastError]);
+  }, [projectId, selected, tagEdits, createDatasets, onDone, toastError]);
 
   // Disabled from the click until the add finishes, so a second click
   // can't start another add.
@@ -961,7 +952,7 @@ function AddToWorkspaceButton({
   return (
     <Button
       onClick={handleAddOnce}
-      disabled={!projectId || selectedIds.size === 0 || adding}
+      disabled={!projectId || selected.size === 0 || adding}
       startIcon={<Plus size={20} />}
       sx={{
         bgcolor: "black",
@@ -1130,13 +1121,19 @@ export default function BrowseLibraryButton({
 } = {}) {
   const [open, setOpen] = useState(false);
   const [selectedDcc, setSelectedDcc] = useState<DccType | null>(null);
-  // One selection per tab, so switching tabs neither mixes nor loses them.
-  const [browseSelectedIds, setBrowseSelectedIds] = useState<Set<string>>(
-    new Set(),
+  // One selection per tab, so switching tabs neither mixes nor loses them,
+  // and tag changes to go with each.
+  const [browseSelected, setBrowseSelected] = useState<SelectedFiles>(
+    new Map(),
   );
-  const [exploreSelectedIds, setExploreSelectedIds] = useState<Set<string>>(
-    new Set(),
+  const [exploreSelected, setExploreSelected] = useState<SelectedFiles>(
+    new Map(),
   );
+  const [browseTagEdits, setBrowseTagEdits] = useState(EMPTY_TAG_EDITS);
+  const [exploreTagEdits, setExploreTagEdits] = useState(EMPTY_TAG_EDITS);
+  // The library opens from a workspace page and adds to that workspace.
+  const { projectId = "" } = useParams({ strict: false });
+  const { data: workspaceTags = [] } = useGetProjectDatasetTags(projectId);
   const [tab, setTab] = useState<LibraryTab>("browse");
   // The files to select from, copied when Continue is clicked; null while
   // finding. A copy, so a late update from the chat can't change the list.
@@ -1152,11 +1149,14 @@ export default function BrowseLibraryButton({
   // leave waiting for the user to confirm.
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const { data: dccs, isLoading } = useCfdbDccs();
-  const selectedIds = tab === "browse" ? browseSelectedIds : exploreSelectedIds;
+  const selected = tab === "browse" ? browseSelected : exploreSelected;
+  const tagEdits = tab === "browse" ? browseTagEdits : exploreTagEdits;
 
   const resetLibrary = useCallback(() => {
-    setBrowseSelectedIds(new Set());
-    setExploreSelectedIds(new Set());
+    setBrowseSelected(new Map());
+    setExploreSelected(new Map());
+    setBrowseTagEdits(EMPTY_TAG_EDITS);
+    setExploreTagEdits(EMPTY_TAG_EDITS);
     setTab("browse");
     setSelectingIds(null);
     setExploreFileIds(null);
@@ -1199,11 +1199,13 @@ export default function BrowseLibraryButton({
     actionButtons = (
       <>
         <Typography sx={COUNT_SX}>
-          {plural(selectedIds.size, "Dataset")} Selected
-          {selectedIds.size >= MAX_ADD_FILES ? " (limit)" : ""}
+          {plural(selected.size, "Dataset")} Selected
+          {selected.size >= MAX_ADD_FILES ? " (limit)" : ""}
         </Typography>
         <AddToWorkspaceButton
-          selectedIds={selectedIds}
+          projectId={projectId}
+          selected={selected}
+          tagEdits={tagEdits}
           onDone={handleAddDone}
         />
       </>
@@ -1258,7 +1260,8 @@ export default function BrowseLibraryButton({
             }
             onBack={() => {
               if (tab === "explore" && selectingIds !== null) {
-                setExploreSelectedIds(new Set());
+                setExploreSelected(new Map());
+                setExploreTagEdits(EMPTY_TAG_EDITS);
                 setSelectingIds(null);
               } else {
                 leaveLibrary(backToCatalogs);
@@ -1274,8 +1277,13 @@ export default function BrowseLibraryButton({
           >
             <DccDetailView
               dcc={selectedDcc}
-              selectedIds={browseSelectedIds}
-              setSelectedIds={setBrowseSelectedIds}
+              selected={browseSelected}
+              setSelected={setBrowseSelected}
+              tagging={{
+                edits: browseTagEdits,
+                onChange: setBrowseTagEdits,
+                workspaceTags,
+              }}
             />
           </Box>
           {/* Always there, so the Explore tab's aria-controls has a target;
@@ -1298,8 +1306,13 @@ export default function BrowseLibraryButton({
                 selectingIds={selectingIds}
                 onFileIdsChange={setExploreFileIds}
                 onConversationChange={setHasConversation}
-                selectedIds={exploreSelectedIds}
-                setSelectedIds={setExploreSelectedIds}
+                selected={exploreSelected}
+                setSelected={setExploreSelected}
+                tagging={{
+                  edits: exploreTagEdits,
+                  onChange: setExploreTagEdits,
+                  workspaceTags,
+                }}
               />
             )}
           </Box>
