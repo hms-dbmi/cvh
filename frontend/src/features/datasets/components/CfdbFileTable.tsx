@@ -123,7 +123,7 @@ function TagCell({
   const tag = selected && resolvedLibraryTag(file, tagKey, edits);
   if (tag) return <TagChip tag={tag} size="small" />;
   return (
-    <Typography sx={{ fontSize: 14, color: "#4E5A63" }}>
+    <Typography sx={{ fontSize: 14, color: "grey.800" }}>
       {libraryTagValue(file, tagKey) ?? "—"}
     </Typography>
   );
@@ -175,7 +175,13 @@ export const DatasetRow = memo(function DatasetRow({
   }, [description, expanded]);
 
   return (
-    <TableRow hover ref={measureRef} data-index={dataIndex}>
+    <TableRow
+      hover
+      ref={measureRef}
+      data-index={dataIndex}
+      // Ticked rows are tinted, so the files to be added stand out.
+      sx={selected ? { bgcolor: "grey.50" } : undefined}
+    >
       <TableCell padding="checkbox">
         <Checkbox
           size="small"

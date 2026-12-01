@@ -1,4 +1,5 @@
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
@@ -33,6 +34,14 @@ export type ValueRow = {
   on: boolean;
   count: number;
 };
+
+// The mockup's spacing: a rule above the actions, and room around them.
+const ACTIONS_SX = {
+  borderTop: "1px solid",
+  borderColor: "grey.300",
+  px: 3,
+  py: 2,
+} as const;
 
 const KEY_LIMIT = { htmlInput: { maxLength: MAX_KEY_LENGTH } };
 const VALUE_LIMIT = { htmlInput: { maxLength: MAX_TAG_LENGTH } };
@@ -74,7 +83,7 @@ export function LibraryTagEditor({
     <Dialog open onClose={onCancel} fullWidth maxWidth="md">
       <DialogTitle>Edit Tag</DialogTitle>
       <DialogContent>
-        <Stack spacing={2}>
+        <Stack spacing={2.5}>
           <Typography variant="body2" color="text.secondary">
             Applies to the {plural(fileCount, "selected dataset")}.
           </Typography>
@@ -112,57 +121,76 @@ export function LibraryTagEditor({
             become one tag. Untick a value to leave those datasets without this
             tag.
           </Typography>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell padding="checkbox" />
-                {/* The input gets the room; the library value can wrap. */}
-                <TableCell sx={{ width: "50%" }}>Tag Value</TableCell>
-                <TableCell>Library Value</TableCell>
-                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                  Datasets
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.source}>
-                  <TableCell padding="checkbox">
-                    <Checkbox
-                      size="small"
-                      checked={row.on}
-                      disabled={!on}
-                      onChange={(e) =>
-                        updateRow(row.source, { on: e.target.checked })
-                      }
-                      slotProps={{
-                        input: { "aria-label": `Apply ${row.source}` },
-                      }}
-                    />
+          <Box
+            sx={{
+              border: "1px solid",
+              borderColor: "grey.300",
+              borderRadius: "8px",
+              overflow: "hidden",
+            }}
+          >
+            <Table
+              size="small"
+              sx={{
+                "& td": { borderColor: "grey.200" },
+                "& tbody tr:last-of-type td": { borderBottom: 0 },
+              }}
+            >
+              <TableHead>
+                <TableRow
+                  sx={{ bgcolor: "grey.100", "& th": { fontWeight: 600 } }}
+                >
+                  <TableCell padding="checkbox" />
+                  {/* The input gets the room; the library value can wrap. */}
+                  <TableCell sx={{ width: "50%" }}>Tag Value</TableCell>
+                  <TableCell>Library Value</TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    Datasets
                   </TableCell>
-                  <TableCell>
-                    <TextField
-                      size="small"
-                      fullWidth
-                      value={row.tag}
-                      disabled={!on || !row.on}
-                      onChange={(e) =>
-                        updateRow(row.source, { tag: e.target.value })
-                      }
-                      slotProps={{
-                        htmlInput: {
-                          maxLength: MAX_TAG_LENGTH,
-                          "aria-label": `Tag for ${row.source}`,
-                        },
-                      }}
-                    />
-                  </TableCell>
-                  <TableCell sx={{ color: "#4E5A63" }}>{row.source}</TableCell>
-                  <TableCell align="right">{row.count}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.source}>
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        size="small"
+                        checked={row.on}
+                        disabled={!on}
+                        onChange={(e) =>
+                          updateRow(row.source, { on: e.target.checked })
+                        }
+                        slotProps={{
+                          input: { "aria-label": `Apply ${row.source}` },
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <TextField
+                        size="small"
+                        fullWidth
+                        value={row.tag}
+                        disabled={!on || !row.on}
+                        onChange={(e) =>
+                          updateRow(row.source, { tag: e.target.value })
+                        }
+                        slotProps={{
+                          htmlInput: {
+                            maxLength: MAX_TAG_LENGTH,
+                            "aria-label": `Tag for ${row.source}`,
+                          },
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell sx={{ color: "grey.800" }}>
+                      {row.source}
+                    </TableCell>
+                    <TableCell align="right">{row.count}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Box>
           {rows.length === 0 && (
             <Typography variant="body2" color="text.secondary">
               None of the selected files have this in the library.
@@ -170,7 +198,7 @@ export function LibraryTagEditor({
           )}
         </Stack>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={ACTIONS_SX}>
         <Button onClick={onReset} sx={{ mr: "auto" }}>
           Reset to Library Values
         </Button>
@@ -239,9 +267,9 @@ export function CustomTagEditor({
     <Dialog open onClose={onCancel} fullWidth maxWidth="sm">
       <DialogTitle>{isNew ? "Add Tag" : "Edit Tag"}</DialogTitle>
       <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
+        <Stack spacing={2.5} sx={{ pt: 1 }}>
           <Typography variant="body2" color="text.secondary">
-            Added to all {plural(fileCount, "selected dataset")}.
+            Added to the {plural(fileCount, "selected dataset")}.
           </Typography>
           <TextField
             label="Title"
@@ -299,7 +327,7 @@ export function CustomTagEditor({
           />
         </Stack>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={ACTIONS_SX}>
         {onRemove && (
           <Button color="error" onClick={onRemove} sx={{ mr: "auto" }}>
             Remove Tag

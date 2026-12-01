@@ -305,19 +305,20 @@ export default function TagStrip({
     <Stack
       spacing={1}
       sx={{
-        border: "1px solid #CAD5DA",
+        border: "1px solid",
+        borderColor: "grey.300",
         borderRadius: "8px",
-        bgcolor: "#F5F7FA",
+        bgcolor: "grey.50",
         px: 2,
         py: 1.5,
       }}
     >
       <Stack direction="row" spacing={1} alignItems="center">
-        <Tag size={18} color="#4E5A63" aria-hidden />
+        <Tag size={18} aria-hidden />
         <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
           Tags for the {plural(files.length, "selected dataset")}
         </Typography>
-        <Typography sx={{ fontSize: 13, color: "#4E5A63" }}>
+        <Typography sx={{ fontSize: 13, color: "grey.800" }}>
           Tick a tag to add it. Click one to rename it or change its values.
         </Typography>
       </Stack>
@@ -447,7 +448,7 @@ function KeyEntry({
         bgcolor: "white",
         pr: 0.5,
         border: "1px solid",
-        borderColor: on ? "primary.main" : "#CAD5DA",
+        borderColor: on ? "primary.main" : "grey.300",
       }}
     >
       <Checkbox
@@ -477,7 +478,7 @@ function KeyEntry({
           component="span"
           sx={{
             fontSize: 13,
-            color: "#4E5A63",
+            color: "grey.800",
             ml: 0.5,
             overflow: "hidden",
             textOverflow: "ellipsis",
