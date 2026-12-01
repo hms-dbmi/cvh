@@ -4,9 +4,14 @@ Tags are found again by their text (`get_or_create`), so two rows with the
 same workspace, key and tag made every later lookup of that tag fail with
 MultipleObjectsReturned. Collapse any existing duplicates before adding the
 constraint: move their datasets and visualizations onto the lowest-id row and
-delete the rest. Rows without a workspace or a key aren't covered (Postgres
-treats NULLs as distinct), so they're left alone.
+delete the rest. The API now trims tags, so rows that differ only by
+surrounding whitespace are duplicates too, and the row kept is trimmed (a lone
+" ChIP-seq" as well, so a new "ChIP-seq" finds it). Rows without a workspace
+or a key aren't covered (Postgres treats NULLs as distinct), nor are ones that
+trim to nothing; they're left alone.
 """
+
+from collections import defaultdict
 
 from django.db import migrations, models
 
@@ -15,22 +20,23 @@ def merge_duplicate_tags(apps, schema_editor):
     Tag = apps.get_model("api", "Tag")
     Dataset = apps.get_model("api", "Dataset")
     VisualizationConf = apps.get_model("api", "VisualizationConf")
-    duplicates = (
-        Tag.objects.filter(project_key__isnull=False, key__isnull=False)
-        .values("project_key", "key", "tag")
-        .annotate(rows=models.Count("id"))
-        .filter(rows__gt=1)
-    )
-    for group in duplicates:
-        rows = Tag.objects.filter(
-            project_key=group["project_key"], key=group["key"], tag=group["tag"]
-        ).order_by("id")
-        keep = rows.first()
-        extra = rows.exclude(pk=keep.pk)
-        for model in (Dataset, VisualizationConf):
-            for tagged in model.objects.filter(tags__in=extra).distinct():
-                tagged.tags.add(keep)
-        extra.delete()
+    groups = defaultdict(list)
+    tags = Tag.objects.filter(project_key__isnull=False, key__isnull=False)
+    for tag in tags.order_by("id").iterator():
+        key, text = tag.key.strip(), tag.tag.strip()
+        if key and text:
+            groups[(tag.project_key_id, key, text)].append(tag)
+    for (_, key, text), rows in groups.items():
+        keep, extra = rows[0], rows[1:]
+        if extra:
+            extra_ids = [row.pk for row in extra]
+            for model in (Dataset, VisualizationConf):
+                tagged = model.objects.filter(tags__in=extra_ids).distinct()
+                for item in tagged:
+                    item.tags.add(keep)
+            Tag.objects.filter(pk__in=extra_ids).delete()
+        if (keep.key, keep.tag) != (key, text):
+            Tag.objects.filter(pk=keep.pk).update(key=key, tag=text)
 
 
 class Migration(migrations.Migration):

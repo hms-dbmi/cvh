@@ -320,6 +320,34 @@ class MergeDuplicateTagsMigrationTests(TransactionTestCase):
         self.assertEqual(list(dataset.tags.values_list("pk", flat=True)), [first.pk])
         self.assertEqual(Tag.objects.filter(project_key=None).count(), 2)
 
+    def test_merges_tags_that_differ_only_by_whitespace(self):
+        apps = self._migrate("0036_yac_access_request")
+        User = apps.get_model("auth", "User")
+        Project = apps.get_model("api", "Project")
+        VisualizationConf = apps.get_model("api", "VisualizationConf")
+        Tag = apps.get_model("api", "Tag")
+        user = User.objects.create(username="ws", email="ws@example.com")
+        project = Project.objects.create(name="Ws", user_key=user)
+        padded = Tag.objects.create(key="assay", tag=" ChIP-seq", project_key=project)
+        trailing = Tag.objects.create(
+            key="assay ", tag="ChIP-seq ", project_key=project
+        )
+        # Alone, but padded: trimmed so a new "Hi-C" finds it.
+        lone = Tag.objects.create(key="assay", tag=" Hi-C ", project_key=project)
+        viz = VisualizationConf.objects.create(project_key=project, name="Viz")
+        viz.tags.add(trailing)
+
+        apps = self._migrate("0037_tag_unique_per_workspace")
+
+        Tag = apps.get_model("api", "Tag")
+        rows = Tag.objects.filter(project_key_id=project.pk).order_by("pk")
+        self.assertEqual(
+            list(rows.values_list("pk", "key", "tag")),
+            [(padded.pk, "assay", "ChIP-seq"), (lone.pk, "assay", "Hi-C")],
+        )
+        viz = apps.get_model("api", "VisualizationConf").objects.get(pk=viz.pk)
+        self.assertEqual(list(viz.tags.values_list("pk", flat=True)), [padded.pk])
+
 
 class CreateResponseTests(TestCase):
     """POST /api/workspaces and POST /api/datasets return the created
