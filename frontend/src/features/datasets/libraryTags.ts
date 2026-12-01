@@ -26,10 +26,9 @@ export type LibraryField = {
   key: LibraryTagKey;
   // Applied without the user doing anything.
   defaultOn: boolean;
-  // Fetched with every file listing. The rest cost a request, so they're
+  // What to ask cfdb for, under a file, to read the field. Fields without
+  // it come with every file listing; the rest cost a request, so they're
   // fetched for the selected files only, once someone picks them.
-  listed: boolean;
-  // What to ask cfdb for, under a file, to read an on-demand field.
   fields?: string;
   // The libraries (cfdb's DCC abbreviations) that fill in an on-demand
   // field; it isn't offered for others. None: offered for every library.
@@ -48,11 +47,10 @@ const firstNamed = (names: (string | null | undefined)[] = []) =>
  * that only one of them fills in names it in `dccs`.
  */
 export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
-  { key: "assay", defaultOn: true, listed: true, read: (f) => f.assayType?.name },
+  { key: "assay", defaultOn: true, read: (f) => f.assayType?.name },
   {
     key: "biosample",
     defaultOn: true,
-    listed: true,
     // A collection's biosamples say where its files came from; the
     // collection's own anatomy covers ones that list no biosamples. Only the
     // first is used: files with several are rare in cfdb.
@@ -62,29 +60,25 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
       ) ??
       firstNamed(f.collections?.flatMap((c) => c.anatomy ?? []).map((a) => a.name)),
   },
-  { key: "output", defaultOn: true, listed: true, read: (f) => f.outputType },
+  { key: "output", defaultOn: true, read: (f) => f.outputType },
   {
     key: "target",
     defaultOn: true,
-    listed: true,
     read: (f) => firstCollectionWithField(f, "experimentTarget"),
   },
   {
     key: "experiment",
     defaultOn: false,
-    listed: true,
     read: (f) => firstCollectionWithField(f, "experimentType"),
   },
   {
     key: "lab",
     defaultOn: false,
-    listed: true,
     read: (f) => firstCollectionWithField(f, "lab"),
   },
   {
     key: "species",
     defaultOn: false,
-    listed: false,
     fields:
       "collections { subjects { taxonomy { name } } biosamples { subjects { taxonomy { name } } } }",
     // The collection's subjects, else its biosamples'.
@@ -99,7 +93,6 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
   {
     key: "analyte class",
     defaultOn: false,
-    listed: false,
     dccs: ["ENCODE"],
     fields: "collections { analyteClass }",
     read: (f) => firstCollectionWithField(f, "analyteClass"),
@@ -107,7 +100,6 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
   {
     key: "replicate",
     defaultOn: false,
-    listed: false,
     fields: "biologicalReplicates",
     // 4DN writes "1," for replicate 1.
     read: (f) => f.biologicalReplicates?.replace(/[\s,]+$/, ""),
@@ -115,14 +107,12 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
   {
     key: "data type",
     defaultOn: false,
-    listed: false,
     fields: "dataType { name }",
     read: (f) => f.dataType?.name,
   },
   {
     key: "assay info",
     defaultOn: false,
-    listed: false,
     dccs: ["4DN_DCIC"],
     fields: "assayInfo",
     read: (f) => f.assayInfo,
@@ -130,7 +120,6 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
   {
     key: "condition",
     defaultOn: false,
-    listed: false,
     dccs: ["4DN_DCIC"],
     fields: "condition",
     read: (f) => f.condition,
@@ -138,14 +127,12 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
   {
     key: "output detail",
     defaultOn: false,
-    listed: false,
     fields: "outputTypeDetail",
     read: (f) => f.outputTypeDetail,
   },
   {
-    key: "annotation",
+    key: "genome annotation",
     defaultOn: false,
-    listed: false,
     dccs: ["ENCODE"],
     fields: "genomeAnnotation",
     read: (f) => f.genomeAnnotation,
@@ -162,17 +149,20 @@ export function pickableFields(
 ): LibraryField[] {
   return LIBRARY_FIELDS.filter(
     (field) =>
-      !field.listed &&
+      !!field.fields &&
       !edits.library[field.key] &&
       (!field.dccs ||
         files.some((file) => field.dccs?.includes(file.dcc.dccAbbreviation))),
   );
 }
 
-/** The on-demand fields the user has picked: ones with an edit. */
+/**
+ * The on-demand fields to fetch: picked ones that are on. One the user
+ * turned off isn't fetched for newly selected files, nor at add time.
+ */
 export function pickedFields(edits: TagEdits): LibraryTagKey[] {
   return LIBRARY_FIELDS.filter(
-    (field) => !field.listed && edits.library[field.key],
+    (field) => field.fields && edits.library[field.key]?.on,
   ).map((field) => field.key);
 }
 
@@ -189,18 +179,53 @@ export const needsFields = (file: CfdbFile, keys: LibraryTagKey[]) =>
 export async function fetchLibraryFields(
   files: CfdbFile[],
   keys: LibraryTagKey[],
+  signal?: AbortSignal,
 ): Promise<CfdbFile[]> {
   const extra = keys.map((key) => fieldFor(key)?.fields ?? "").join("\n");
   const fetched = await fetchCfdbFilesByLocalIds(
     files.map((file) => file.localId),
     extra,
+    signal,
   );
-  // The lookup isn't scoped to one library; keep only the files asked for.
-  const byId = new Map(fetched.map((file) => [file.localId, file]));
+  // The lookup isn't scoped to one library, and an ID is only unique within
+  // one, so match on both.
+  const id = (file: CfdbFile) => `${file.dcc.id}:${file.localId}`;
+  const byId = new Map(fetched.map((file) => [id(file), file]));
   return files.map((file) => ({
-    ...(byId.get(file.localId) ?? file),
+    ...(byId.get(id(file)) ?? file),
     fetchedFields: keys,
   }));
+}
+
+/**
+ * The selection with fetched records in place of the ones it had, leaving
+ * out files unticked while they loaded.
+ */
+export function withFetched(
+  selected: Map<string, CfdbFile>,
+  fetched: CfdbFile[],
+): Map<string, CfdbFile> {
+  const next = new Map(selected);
+  for (const file of fetched) {
+    if (next.has(file.localId)) next.set(file.localId, file);
+  }
+  return next;
+}
+
+/**
+ * The files with every picked field that's on, fetching it for files that
+ * don't have it yet (e.g. selected while it was still loading).
+ */
+export async function withPickedFields(
+  files: CfdbFile[],
+  edits: TagEdits,
+): Promise<CfdbFile[]> {
+  const picked = pickedFields(edits);
+  const missing = files.filter((file) => needsFields(file, picked));
+  if (missing.length === 0) return files;
+  const fetched = await fetchLibraryFields(missing, picked);
+  const byId = new Map(fetched.map((file) => [file.localId, file]));
+  return files.map((file) => byId.get(file.localId) ?? file);
 }
 
 /** The file's value for a tag key, ready to send, or null if it has none. */

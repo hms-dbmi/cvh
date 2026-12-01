@@ -465,6 +465,10 @@ export const handlers = [
   // that fans out into multiple queries, so we discriminate on the
   // `query` string to pick the right canned response.
   http.post(`${cfdbApiUrl}/metadata`, async ({ request }) => {
+    // A test sets this on the page to make cfdb unreachable.
+    if ((globalThis as { __e2eCfdbDown?: boolean }).__e2eCfdbDown) {
+      return HttpResponse.error();
+    }
     const body = (await request.clone().json()) as {
       query: string;
       variables?: Record<string, unknown>;

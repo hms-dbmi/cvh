@@ -132,7 +132,9 @@ test("a field picked from the library is fetched and added as a tag", async ({
   // The library dialog is aria-hidden while the menu is open.
   const menu = page.getByRole("menu");
   // 4DN doesn't fill in analyte class, so it isn't offered.
-  await expect(menu.getByRole("menuitem", { name: "analyte class" })).toHaveCount(0);
+  await expect(
+    menu.getByRole("menuitem", { name: "analyte class" }),
+  ).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "species" }).click();
   await expect(
     dialog.getByRole("button", { name: /^species · 1 value/ }),
@@ -142,6 +144,43 @@ test("a field picked from the library is fetched and added as a tag", async ({
   await expect
     .poll(() => sentTags(page))
     .toContainEqual({ key: "species", tag: "Homo sapiens" });
+});
+
+test("adding waits for a picked field, and stops if it can't load", async ({
+  page,
+}) => {
+  const dialog = await selectBigwig(page);
+  await dialog.getByRole("button", { name: "Add Tag" }).click();
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: "species" })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: /^species · 1 value/ }),
+  ).toBeVisible();
+
+  // cfdb goes away, then another file is ticked: its species can't load.
+  await page.evaluate(() => {
+    (globalThis as { __e2eCfdbDown?: boolean }).__e2eCfdbDown = true;
+  });
+  await dialog
+    .getByRole("row")
+    .filter({ hasText: "e2e-alignments.bam" })
+    .getByRole("checkbox")
+    .check();
+  await expect(
+    page.getByText(/Couldn’t load species for every selected file/),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  // The add tries again, can't, and adds nothing rather than lose the tag.
+  await expect(
+    page.getByText("Couldn’t load the selected files’ tags. Try again."),
+  ).toBeVisible();
+  expect(
+    (await readRequests(page)).some((r) => r.path === "/api/datasets/bulk"),
+  ).toBe(false);
 });
 
 test("Explore asks for AI access before showing the chat", async ({ page }) => {

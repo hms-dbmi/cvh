@@ -8,7 +8,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { CaretDown, CaretRight, Plus, Tag } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CfdbFile } from "../../../api/cfdb";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import plural from "../../../utils/plural";
@@ -44,10 +44,10 @@ export type Tagging = {
 };
 
 /**
- * Fetches the picked on-demand fields for selected files that don't have
- * them yet: all of them right after a pick, and files selected later. Returns
- * the fields still loading. If cfdb can't be reached, picks with nothing
- * loaded are dropped so they can be picked again.
+ * Fetches the picked on-demand fields that are on for selected files that
+ * don't have them yet: all of them right after a pick, and files selected
+ * later. A newer request cancels the one before. Returns the fields still
+ * loading.
  */
 function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
   const { toastError } = useSnackbarActions();
@@ -65,31 +65,46 @@ function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `request` stands for `picked` and `missing`.
   useEffect(() => {
     if (!request) return;
-    let current = true;
+    const controller = new AbortController();
     setLoading(true);
-    fetchLibraryFields(missing, picked)
+    fetchLibraryFields(missing, picked, controller.signal)
       .then((fetched) => {
-        if (current) latest.current.onFilesChange(fetched);
+        if (!controller.signal.aborted) latest.current.onFilesChange(fetched);
       })
       .catch(() => {
-        if (!current) return;
+        if (controller.signal.aborted) return;
         const { edits, onChange } = latest.current;
-        const unloaded = picked.filter(
-          (key) => !files.some((file) => file.fetchedFields?.includes(key)),
+        // A pick nothing loaded for, and that the user hasn't renamed or
+        // changed, is dropped so it can be picked again from the menu. The
+        // rest stay; ticking one off and on again retries it.
+        const dropped = picked.filter((key) => {
+          const edit = edits.library[key];
+          return (
+            !files.some((file) => file.fetchedFields?.includes(key)) &&
+            edit?.key === key &&
+            Object.keys(edit.values).length === 0
+          );
+        });
+        if (dropped.length > 0) {
+          const library = { ...edits.library };
+          for (const key of dropped) delete library[key];
+          onChange({ ...edits, library });
+        }
+        // Name only the fields some file was still missing.
+        const failed = picked.filter((key) =>
+          missing.some((file) => !file.fetchedFields?.includes(key)),
         );
-        const library = { ...edits.library };
-        for (const key of unloaded) delete library[key];
-        onChange({ ...edits, library });
+        const names = failed.join(", ");
         toastError(
-          `Couldn’t load ${picked.join(", ")} from the library. Try again.`,
+          failed.every((key) => dropped.includes(key))
+            ? `Couldn’t load ${names} from the library. Try again.`
+            : `Couldn’t load ${names} for every selected file. Untick ${failed.length === 1 ? "it" : "them"} and tick again to retry.`,
         );
       })
       .finally(() => {
-        if (current) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      current = false;
-    };
+    return () => controller.abort();
   }, [request]);
 
   return loading
@@ -121,14 +136,16 @@ export default function TagStrip({
   const { edits, onChange, workspaceTags } = tagging;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const menuId = useId();
+  const buttonId = useId();
   const loading = useLibraryFieldFetch(files, tagging);
   if (files.length === 0) return null;
 
   // Every listed key the files have a value for, even one whose values are
   // all left out, so it can be turned back on; on-demand fields once picked,
   // even if a record fetched for another reason already has their values.
-  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, listed }) =>
-    (listed ? valueCounts(files, key).size > 0 : edits.library[key])
+  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, fields }) =>
+    (fields ? edits.library[key] : valueCounts(files, key).size > 0)
       ? [
           {
             key,
@@ -289,7 +306,10 @@ export default function TagStrip({
           size="small"
           startIcon={<Plus size={14} />}
           endIcon={<CaretDown size={12} />}
+          id={buttonId}
           aria-haspopup="menu"
+          aria-controls={menuAnchor ? menuId : undefined}
+          aria-expanded={menuAnchor !== null}
           onClick={(e) => setMenuAnchor(e.currentTarget)}
           sx={{
             border: "1px dashed",
@@ -301,12 +321,15 @@ export default function TagStrip({
           Add Tag
         </Button>
         <Menu
+          id={menuId}
           anchorEl={menuAnchor}
           open={menuAnchor !== null}
           onClose={closeMenu}
+          MenuListProps={{ "aria-labelledby": buttonId }}
         >
           {pickable.length > 0 && (
-            <ListSubheader sx={{ lineHeight: "32px" }}>
+            // A heading for the items below, not an item itself.
+            <ListSubheader role="presentation" sx={{ lineHeight: "32px" }}>
               From the library
             </ListSubheader>
           )}

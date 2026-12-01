@@ -4,7 +4,12 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CfdbFile } from "@/api/cfdb";
 import { useSnackbarStore } from "@/components/Snackbar/useSnackbarStore";
-import { EMPTY_TAG_EDITS, fileTags, type TagEdits } from "../libraryTags";
+import {
+  EMPTY_TAG_EDITS,
+  fileTags,
+  type TagEdits,
+  withFetched,
+} from "../libraryTags";
 import TagStrip from "./TagStrip";
 
 const file = (localId: string, biosample: string): CfdbFile => ({
@@ -23,40 +28,50 @@ const file = (localId: string, biosample: string): CfdbFile => ({
 });
 const files = [file("a", "IMR-90"), file("b", "K562")];
 
-// The strip with its edits and files kept, as the library dialog keeps them.
+// The strip with its edits and files kept, as the library dialog keeps them,
+// merging fetched records the way the dialog does.
 let latest: TagEdits = EMPTY_TAG_EDITS;
 let latestFiles: CfdbFile[] = files;
+const byId = (list: CfdbFile[]) => new Map(list.map((f) => [f.localId, f]));
 function Strip({ initial = files }: { initial?: CfdbFile[] }) {
   const [edits, setEdits] = useState(EMPTY_TAG_EDITS);
-  const [selected, setSelected] = useState(initial);
+  const [selected, setSelected] = useState(() => byId(initial));
   latest = edits;
-  latestFiles = selected;
+  latestFiles = [...selected.values()];
   return (
     <>
-      {/* Stands in for ticking the other files in the table. */}
+      {/* Stand in for ticking and unticking rows in the table. */}
       <button
         type="button"
         onClick={() =>
-          setSelected((prev) => [
-            ...prev,
-            ...files.filter((f) => !prev.some((p) => p.localId === f.localId)),
-          ])
+          setSelected((prev) =>
+            byId([
+              ...prev.values(),
+              ...files.filter((f) => !prev.has(f.localId)),
+            ]),
+          )
         }
       >
         Select the rest
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          setSelected((prev) =>
+            byId([...prev.values()].filter((f) => f.localId !== "b")),
+          )
+        }
+      >
+        Unselect b
+      </button>
       <TagStrip
-        files={selected}
+        files={[...selected.values()]}
         tagging={{
           edits,
           onChange: setEdits,
           workspaceTags: [],
           onFilesChange: (fetched) =>
-            setSelected((prev) =>
-              prev.map(
-                (f) => fetched.find((g) => g.localId === f.localId) ?? f,
-              ),
-            ),
+            setSelected((prev) => withFetched(prev, fetched)),
         }}
       />
     </>
@@ -252,7 +267,9 @@ describe("TagStrip", () => {
       expect(
         screen.queryByRole("menuitem", { name: "assay info" }),
       ).not.toBeInTheDocument();
-      expect(screen.getByRole("menuitem", { name: "analyte class" })).toBeVisible();
+      expect(
+        screen.getByRole("menuitem", { name: "analyte class" }),
+      ).toBeVisible();
       expect(
         screen.queryByRole("menuitem", { name: "species" }),
       ).not.toBeInTheDocument();
@@ -276,6 +293,91 @@ describe("TagStrip", () => {
           tag: "Homo sapiens",
         }),
       );
+    });
+
+    // cfdb answers that wait until the test lets them through; each call
+    // gets its own response, since a body can only be read once.
+    const deferred = () => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { answer: () => gate.then(() => answer("Homo sapiens")), release };
+    };
+
+    it("leaves out a file unticked while its fields loaded", async () => {
+      const pending = deferred();
+      fetchMock.mockImplementation(pending.answer);
+      render(<Strip />);
+      await pick("species");
+
+      await userEvent.click(screen.getByRole("button", { name: "Unselect b" }));
+      pending.release();
+
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+      expect(latestFiles.map((f) => f.localId)).toEqual(["a"]);
+    });
+
+    it("cancels a fetch the selection has moved past", async () => {
+      const first = deferred();
+      fetchMock
+        .mockImplementationOnce(first.answer)
+        .mockImplementation(() => answer("Homo sapiens"));
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(
+        JSON.parse(fetchMock.mock.calls[1][1].body).variables.input,
+      ).toEqual([{ localId: ["a", "b"] }]);
+      await vi.waitFor(() =>
+        expect(sent()[1]).toContainEqual({
+          key: "species",
+          tag: "Homo sapiens",
+        }),
+      );
+    });
+
+    it("doesn't fetch a picked field that's turned off", async () => {
+      fetchMock.mockImplementation(() => answer("Homo sapiens"));
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+
+      await userEvent.click(
+        screen.getByRole("checkbox", { name: "Apply species" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a pick that loaded for some files when others fail", async () => {
+      fetchMock
+        .mockImplementationOnce(() => answer("Homo sapiens"))
+        .mockImplementation(() =>
+          Promise.reject(new TypeError("Failed to fetch")),
+        );
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+
+      await vi.waitFor(() =>
+        expect(useSnackbarStore.getState().message?.message).toBe(
+          "Couldn’t load species for every selected file. Untick it and tick again to retry.",
+        ),
+      );
+      expect(latest.library.species?.on).toBe(true);
     });
 
     it("keeps a picked field the files have no value for", async () => {

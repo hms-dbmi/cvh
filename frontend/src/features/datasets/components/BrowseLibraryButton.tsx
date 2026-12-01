@@ -82,11 +82,10 @@ import {
 } from "../api/useDatasets";
 import {
   EMPTY_TAG_EDITS,
-  fetchLibraryFields,
   fileTags,
-  needsFields,
-  pickedFields,
   type TagEdits,
+  withFetched,
+  withPickedFields,
 } from "../libraryTags";
 import {
   DatasetRow,
@@ -921,15 +920,12 @@ function AddToWorkspaceButton({
 
     // Picked library fields still loading for some files are fetched now,
     // so those files aren't added without their tags.
-    let files = Array.from(selected.values());
-    const picked = pickedFields(tagEdits);
-    if (files.some((file) => needsFields(file, picked))) {
-      try {
-        files = await fetchLibraryFields(files, picked);
-      } catch {
-        toastError("Couldn’t load the selected files’ tags. Try again.");
-        return;
-      }
+    let files: CfdbFile[];
+    try {
+      files = await withPickedFields(Array.from(selected.values()), tagEdits);
+    } catch {
+      toastError("Couldn’t load the selected files’ tags. Try again.");
+      return;
     }
 
     const datasets = files
@@ -1171,18 +1167,10 @@ export default function BrowseLibraryButton({
   const { data: dccs, isLoading } = useCfdbDccs();
   const selected = tab === "browse" ? browseSelected : exploreSelected;
   const tagEdits = tab === "browse" ? browseTagEdits : exploreTagEdits;
-  // Records fetched with more library fields replace the selected ones,
-  // leaving out files unticked while they loaded.
   const updateSelected =
     (setSelected: React.Dispatch<React.SetStateAction<SelectedFiles>>) =>
     (fetched: CfdbFile[]) =>
-      setSelected((prev) => {
-        const next = new Map(prev);
-        for (const file of fetched) {
-          if (next.has(file.localId)) next.set(file.localId, file);
-        }
-        return next;
-      });
+      setSelected((prev) => withFetched(prev, fetched));
 
   const resetLibrary = useCallback(() => {
     setBrowseSelected(new Map());

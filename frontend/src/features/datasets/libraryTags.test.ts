@@ -15,6 +15,8 @@ import {
   suggestedSetTag,
   type TagEdits,
   valueCounts,
+  withFetched,
+  withPickedFields,
 } from "./libraryTags";
 
 const collection = (fields: Partial<CfdbCollection> = {}): CfdbCollection => ({
@@ -296,7 +298,7 @@ describe("on-demand library fields", () => {
         "assay info",
         "condition",
         "output detail",
-        "annotation",
+        "genome annotation",
       ].map((key) => libraryTagValue(f, key)),
     ).toEqual(["RNA", "Plot", "MboI", "LaminB1-Dam", "narrowPeak", "V29"]);
   });
@@ -305,7 +307,7 @@ describe("on-demand library fields", () => {
     expect(resolveLibraryKey(EMPTY_TAG_EDITS, "not a field").on).toBe(false);
   });
 
-  it("sends a picked field in catalog order, after the listed ones", () => {
+  it("sends a picked field in catalog order, after the ones every listing has", () => {
     const f = file({
       ...chipSeq,
       collections: [
@@ -337,12 +339,31 @@ describe("on-demand library fields", () => {
       },
       custom: [],
     };
-    // Lab is listed, so it isn't fetched on demand.
+    // Lab comes with every listing, so it isn't fetched on demand.
     expect(pickedFields(edits)).toEqual(["species"]);
+    // Nor is a picked field that's turned off.
+    expect(
+      pickedFields({
+        library: { species: { key: "species", on: false, values: {} } },
+        custom: [],
+      }),
+    ).toEqual([]);
     expect(needsFields(file(), ["species"])).toBe(true);
     expect(needsFields(file({ fetchedFields: ["species"] }), ["species"])).toBe(
       false,
     );
+  });
+});
+
+describe("withFetched", () => {
+  it("replaces selected files and leaves out ones unticked meanwhile", () => {
+    const selected = new Map([["a", file({ localId: "a" })]]);
+    const next = withFetched(selected, [
+      file({ localId: "a", condition: "x" }),
+      file({ localId: "gone", condition: "y" }),
+    ]);
+    expect([...next.keys()]).toEqual(["a"]);
+    expect(next.get("a")?.condition).toBe("x");
   });
 });
 
@@ -359,7 +380,7 @@ describe("pickableFields", () => {
       "replicate",
       "data type",
       "output detail",
-      "annotation",
+      "genome annotation",
     ]);
     expect(keys([from("4DN_DCIC")])).toEqual([
       "species",
@@ -382,6 +403,61 @@ describe("pickableFields", () => {
 
 describe("fetchLibraryFields", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  // cfdb answers with these files, whatever was asked.
+  const answer = (items: CfdbFile[]) => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(Response.json({ data: { files: { items } } })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const in4dn = (fields: Partial<CfdbFile>) =>
+    file({
+      dcc: { id: "dcc:4dn", dccName: "4DN", dccAbbreviation: "4DN_DCIC" },
+      ...fields,
+    });
+
+  it("keeps a file's own record when another library has the same ID", async () => {
+    answer([
+      file({ localId: "a", biologicalReplicates: "1" }),
+      in4dn({ localId: "a", filename: "other.bam", biologicalReplicates: "9" }),
+    ]);
+
+    const [fetched] = await fetchLibraryFields(
+      [file({ localId: "a" })],
+      ["replicate"],
+    );
+
+    expect(fetched.filename).toBe("f1.bigWig");
+    expect(fetched.biologicalReplicates).toBe("1");
+  });
+
+  it("fetches at add time only the files missing a picked field that's on", async () => {
+    const fetchMock = answer([file({ localId: "b", biologicalReplicates: "2" })]);
+    const on: TagEdits = {
+      library: { replicate: { key: "replicate", on: true, values: {} } },
+      custom: [],
+    };
+    const loaded = file({ localId: "a", fetchedFields: ["replicate"] });
+
+    const files = await withPickedFields([loaded, file({ localId: "b" })], on);
+    expect(files.map((f) => f.biologicalReplicates)).toEqual([undefined, "2"]);
+    expect(
+      JSON.parse(
+        (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+          .body as string,
+      ).variables.input,
+    ).toEqual([{ localId: ["b"] }]);
+
+    // A picked field that's turned off isn't fetched.
+    const off: TagEdits = {
+      library: { replicate: { key: "replicate", on: false, values: {} } },
+      custom: [],
+    };
+    await withPickedFields([file({ localId: "c" })], off);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
   it("fetches the fields for the files asked for, and marks them", async () => {
     const fetchMock = vi.fn(() =>
