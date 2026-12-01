@@ -973,11 +973,22 @@ function AddToWorkspaceButton({
         borderRadius: "8px",
         px: 2,
         py: 1.25,
+        // A long workspace name ends in "…" rather than widening the bar.
+        maxWidth: 400,
         "&:hover": { bgcolor: "#333" },
         "&.Mui-disabled": { bgcolor: "#999", color: "#ccc" },
       }}
     >
-      Add to {workspace?.name ?? "Workspace"}
+      <Box
+        component="span"
+        sx={{
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        Add to {workspace?.name ?? "Workspace"}
+      </Box>
     </Button>
   );
 }

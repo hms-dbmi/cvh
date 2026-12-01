@@ -4,7 +4,6 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -31,6 +30,7 @@ import {
 } from "@phosphor-icons/react";
 import { useParams } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
+import TagChip from "@/components/TagChip";
 import AddDatasetButton from "@/features/datasets/components/AddDatasetButton";
 import AddExamplesDatasets from "@/features/datasets/components/AddExampleDatasets";
 import AddTagButton from "@/features/datasets/components/AddTagButton";
@@ -409,28 +409,7 @@ function DatasetListItem({
             >
               <Tag size={20} color="#4E5A63" />
               {dataset.tags.map((t) => (
-                <Chip
-                  key={t.key + t.tag}
-                  label={
-                    <>
-                      <Typography
-                        variant="subtitle1"
-                        component="span"
-                        sx={{ fontSize: 12 }}
-                        marginRight={0.5}
-                      >
-                        {t.key}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        component="span"
-                        sx={{ fontSize: 12 }}
-                      >
-                        {t.tag}
-                      </Typography>
-                    </>
-                  }
-                />
+                <TagChip key={t.key + t.tag} tagKey={t.key} tag={t.tag} />
               ))}
             </Stack>
           )}
