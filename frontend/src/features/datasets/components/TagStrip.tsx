@@ -46,27 +46,37 @@ export type Tagging = {
 /**
  * Fetches the picked on-demand fields that are on for selected files that
  * don't have them yet: all of them right after a pick, and files selected
- * later, while earlier requests carry on. Changing the picked fields (e.g.
- * unticking one) cancels what's running. Returns the fields still loading.
+ * later, while earlier requests carry on. Files a request failed for aren't
+ * asked for again until the picked fields change (e.g. unticking one, which
+ * also cancels what's running, then ticking it again). Returns the fields
+ * still loading.
  */
 function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
   const { toastError } = useSnackbarActions();
   const [running, setRunning] = useState(0);
   const latest = useRef(tagging);
   latest.current = tagging;
-  // What's being fetched: for which fields, which files, and the requests to
-  // cancel if the fields change.
+  // What's being fetched: for which fields, which files, the requests to
+  // cancel if the fields change, and the files that failed for these fields.
   const inflight = useRef({
     fields: "",
     ids: new Set<string>(),
     controllers: new Set<AbortController>(),
+    failed: new Set<string>(),
   });
   const picked = pickedFields(tagging.edits);
   const fields = picked.join("|");
   const missing = files.filter((file) => needsFields(file, picked));
   const sameFields = inflight.current.fields === fields;
+  // Leaving out running and failed files keeps the request key from coming
+  // back to a failed one, which would retry it in a loop.
   const toFetch = missing.filter(
-    (file) => !(sameFields && inflight.current.ids.has(file.localId)),
+    (file) =>
+      !(
+        sameFields &&
+        (inflight.current.ids.has(file.localId) ||
+          inflight.current.failed.has(file.localId))
+      ),
   );
   // One request per set of fields and files, so a re-render doesn't refetch.
   const request =
@@ -78,7 +88,12 @@ function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
   useEffect(() => {
     if (inflight.current.fields === fields) return;
     for (const controller of inflight.current.controllers) controller.abort();
-    inflight.current = { fields, ids: new Set(), controllers: new Set() };
+    inflight.current = {
+      fields,
+      ids: new Set(),
+      controllers: new Set(),
+      failed: new Set(),
+    };
     setRunning(0);
   }, [fields]);
 
@@ -104,6 +119,7 @@ function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        for (const file of batch) now.failed.add(file.localId);
         const { edits, onChange } = latest.current;
         // A pick nothing loaded for, and that the user hasn't renamed or
         // changed, is dropped so it can be picked again from the menu. The

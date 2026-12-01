@@ -400,6 +400,32 @@ describe("TagStrip", () => {
       expect(latest.library.species?.on).toBe(true);
     });
 
+    it("doesn't retry a failed file until the field is ticked again", async () => {
+      fetchMock
+        .mockImplementationOnce(() => answer("Homo sapiens"))
+        .mockImplementation(() =>
+          Promise.reject(new TypeError("Failed to fetch")),
+        );
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+      // Give a retry loop time to show itself.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      const apply = screen.getByRole("checkbox", { name: "Apply species" });
+      await userEvent.click(apply);
+      await userEvent.click(apply);
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
     it("keeps a picked field the files have no value for", async () => {
       fetchMock.mockImplementation(() => answer());
       render(<Strip />);
