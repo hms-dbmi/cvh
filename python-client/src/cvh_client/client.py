@@ -348,7 +348,10 @@ class CVHClient:
             tool: `"gosling"` (default) or `"vitessce"`, the viewer
                 whose data panel lists this dataset.
             description: Free-text description.
-            **fields: The file-type-specific fields listed above.
+            **fields: The file-type-specific fields listed above, and
+                optionally `tags`, a list of `{"key": ..., "tag": ...}`
+                dicts to tag the new dataset with (needs a CVH backend
+                that accepts tags on create; older ones ignore them).
 
         Returns:
             The created `Dataset`.
