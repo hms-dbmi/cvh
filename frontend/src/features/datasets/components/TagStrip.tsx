@@ -9,7 +9,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { CaretDown, CaretRight, Plus, Tag } from "@phosphor-icons/react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { CfdbFile } from "../../../api/cfdb";
+import { type CfdbFile, getDccShortName } from "../../../api/cfdb";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import plural from "../../../utils/plural";
 import {
@@ -144,7 +144,7 @@ function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
         const names = failed.join(", ");
         toastError(
           failed.every((key) => dropped.includes(key))
-            ? `Couldn’t load ${names} from the library. Try again.`
+            ? `Couldn’t load ${names} from ${getDccShortName(files[0].dcc)}. Try again.`
             : `Couldn’t load ${names} for every selected file. Untick ${failed.length === 1 ? "it" : "them"} and tick again to retry.`,
         );
       })
@@ -189,6 +189,9 @@ export default function TagStrip({
   const buttonId = useId();
   const loading = useLibraryFieldFetch(files, tagging);
   if (files.length === 0) return null;
+  // Where the library values come from, e.g. ENCODE: the selected files
+  // are all from the one library open in the dialog.
+  const source = getDccShortName(files[0].dcc);
 
   // Every listed key the files have a value for, even one whose values are
   // all left out, so it can be turned back on; on-demand fields once picked,
@@ -239,8 +242,8 @@ export default function TagStrip({
       <LibraryTagEditor
         key={`library-${libraryKey}`}
         libraryKey={libraryKey}
+        sourceName={source}
         initial={{ key: edit.key, on: edit.on, rows }}
-        fileCount={files.length}
         appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
         onReset={() => {
@@ -251,7 +254,7 @@ export default function TagStrip({
         onDone={(result) => {
           setLibrary(libraryKey, {
             key: result.key,
-            on: result.on,
+            on: edit.on,
             // Kept per library value, so values seen later keep their names.
             values: {
               ...edit.values,
@@ -318,9 +321,6 @@ export default function TagStrip({
         <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
           Tags for the {plural(files.length, "selected dataset")}
         </Typography>
-        <Typography sx={{ fontSize: 13, color: "grey.800" }}>
-          Tick a tag to add it. Click one to rename it or change its values.
-        </Typography>
       </Stack>
       <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
         {libraryKeys.map(({ key, count, edit }) => (
@@ -380,7 +380,7 @@ export default function TagStrip({
           {pickable.length > 0 && (
             // A heading for the items below, not an item itself.
             <ListSubheader role="presentation" sx={{ lineHeight: "32px" }}>
-              From the library
+              From {source} metadata
             </ListSubheader>
           )}
           {pickable.map((field) => (

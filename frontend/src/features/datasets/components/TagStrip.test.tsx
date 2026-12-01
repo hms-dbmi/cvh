@@ -114,7 +114,7 @@ describe("TagStrip", () => {
 
     await openKey("biosample");
     await userEvent.click(
-      within(editor()).getByRole("button", { name: "Reset to Library Values" }),
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     );
     expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
   });
@@ -136,7 +136,7 @@ describe("TagStrip", () => {
 
     await openKey("lab");
     await userEvent.click(
-      within(editor()).getByRole("button", { name: "Reset to Library Values" }),
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     );
     expect(sent()[0]).toContainEqual({ key: "lab", tag: "Some Lab" });
   });
@@ -263,6 +263,8 @@ describe("TagStrip", () => {
 
       // Picked fields leave the menu.
       await userEvent.click(screen.getByRole("button", { name: "Add Tag" }));
+      // The heading names where the fields come from.
+      expect(screen.getByText("From ENCODE metadata")).toBeVisible();
       // So do fields this library (ENCODE) doesn't fill in.
       expect(
         screen.queryByRole("menuitem", { name: "assay info" }),
