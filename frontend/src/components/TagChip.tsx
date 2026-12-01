@@ -9,24 +9,29 @@ import Typography from "@mui/material/Typography";
 export default function TagChip({
   tagKey,
   tag,
+  size,
 }: {
   tagKey?: string | null;
   tag: string;
+  size?: "small" | "medium";
 }) {
   return (
     <Chip
       title={tagKey ? `${tagKey}: ${tag}` : tag}
+      size={size}
       sx={{ maxWidth: 240 }}
       label={
         <>
-          <Typography
-            variant="subtitle1"
-            component="span"
-            sx={{ fontSize: 12 }}
-            marginRight={0.5}
-          >
-            {tagKey}
-          </Typography>
+          {tagKey && (
+            <Typography
+              variant="subtitle1"
+              component="span"
+              sx={{ fontSize: 12 }}
+              marginRight={0.5}
+            >
+              {tagKey}
+            </Typography>
+          )}
           <Typography variant="body2" component="span" sx={{ fontSize: 12 }}>
             {tag}
           </Typography>

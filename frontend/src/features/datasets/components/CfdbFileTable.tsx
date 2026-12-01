@@ -1,5 +1,4 @@
 import Checkbox from "@mui/material/Checkbox";
-import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
@@ -12,6 +11,7 @@ import {
   firstCollectionWithField,
   getFileAccession,
 } from "../../../api/cfdb";
+import TagChip from "../../../components/TagChip";
 import {
   type LibraryTagKey,
   libraryTagValue,
@@ -121,9 +121,7 @@ function TagCell({
   selected: boolean;
 }) {
   const tag = selected && resolvedLibraryTag(file, tagKey, edits);
-  if (tag) {
-    return <Chip size="small" label={tag} title={tag} sx={{ maxWidth: 240 }} />;
-  }
+  if (tag) return <TagChip tag={tag} size="small" />;
   return (
     <Typography sx={{ fontSize: 14, color: "#4E5A63" }}>
       {libraryTagValue(file, tagKey) ?? "—"}
