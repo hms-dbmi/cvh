@@ -485,7 +485,20 @@ const cfdbBigwigFile = {
   filename: "e2e-track.bigwig",
   accessUrl: "https://upstream.example.com/track.bw",
   genomeAssembly: "hg38",
+  outputType: "contact matrix",
   fileFormat: { id: "format:3006", name: "BigWig" },
+  assayType: { id: "e2e-assay", name: "Hi-C" },
+  collections: [
+    {
+      localId: "e2e-collection-1",
+      name: "E2E collection",
+      experimentTarget: null,
+      experimentType: "in situ Hi-C",
+      lab: "E2E Lab",
+      anatomy: [{ name: "liver" }],
+      biosamples: [],
+    },
+  ],
   dcc: cfdbDcc,
 };
 

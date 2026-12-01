@@ -17,8 +17,6 @@ import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
@@ -76,11 +74,11 @@ import {
 import DialogButton from "../../../components/DialogButton";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import type { components } from "../../../types/schema";
-import generateAvatarColor from "../../../utils/generateAvatarColor";
 import plural from "../../../utils/plural";
 import { yacConfigured } from "../../profile/api/useYacAccess";
-import useGetProjects from "../../projects/api/useProjects";
+import { useGetProject } from "../../projects/api/useProjects";
 import { useCreateDatasets } from "../api/useDatasets";
+import { fileTags } from "../libraryTags";
 import {
   DatasetRow,
   FileTableHead,
@@ -754,7 +752,7 @@ function DccDetailView({
                     correct scroll offset without abandoning <tr> semantics. */}
                 {paddingTop > 0 && (
                   <TableRow style={{ height: paddingTop }} aria-hidden="true">
-                    <TableCell colSpan={8} sx={{ p: 0, border: 0 }} />
+                    <TableCell colSpan={10} sx={{ p: 0, border: 0 }} />
                   </TableRow>
                 )}
                 {virtualRows.map((virtualRow) => {
@@ -782,7 +780,7 @@ function DccDetailView({
                     style={{ height: paddingBottom }}
                     aria-hidden="true"
                   >
-                    <TableCell colSpan={8} sx={{ p: 0, border: 0 }} />
+                    <TableCell colSpan={10} sx={{ p: 0, border: 0 }} />
                   </TableRow>
                 )}
               </TableBody>
@@ -804,35 +802,16 @@ function AddToWorkspaceButton({
   selectedIds: Set<string>;
   onDone: () => void;
 }) {
-  const { data: projectsData } = useGetProjects();
-  const projects = projectsData?.items ?? [];
   const { mutateAsync: createDatasets } = useCreateDatasets();
   const [adding, setAdding] = useState(false);
   const { toastError } = useSnackbarActions();
-  // The Browse Library opens from a workspace page; default the dropdown
-  // to that workspace so the user usually doesn't need to change it.
-  const { projectId: currentProjectId } = useParams({ strict: false });
-
-  const [selectedProject, setSelectedProject] = useState<{
-    uuid: string;
-    name: string;
-  } | null>(null);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-
-  // Auto-select the current workspace (from URL) if it's in the user's
-  // project list; otherwise fall back to the first project.
-  if (!selectedProject && projects.length > 0) {
-    const currentWorkspace = currentProjectId
-      ? projects.find((p) => p.uuid === currentProjectId)
-      : undefined;
-    const initial = currentWorkspace ?? projects[0];
-    if (initial?.uuid) {
-      setSelectedProject({ uuid: initial.uuid, name: initial.name });
-    }
-  }
+  // The Browse Library opens from a workspace page, and adds to that
+  // workspace. Its page has already loaded it, so the name is cached.
+  const { projectId = "" } = useParams({ strict: false });
+  const { data: workspace } = useGetProject(projectId);
 
   const handleAdd = useCallback(async () => {
-    if (!selectedProject || selectedIds.size === 0) return;
+    if (!projectId || selectedIds.size === 0) return;
 
     // Selection can include files that aren't in the currently-rendered
     // page of `useCfdbDccFiles`, so ask CFDB for the full set by id.
@@ -872,6 +851,7 @@ function AddToWorkspaceButton({
           | "mm10"
           | "mm9"
           | "unknown") ?? "unknown";
+      const tags = fileTags(file);
 
       // TSV format ID
       const isTsv = file.fileFormat?.id === "format:3475";
@@ -884,6 +864,7 @@ function AddToWorkspaceButton({
           source_url: buildCfdbFileSourceUrl(file),
           data_type: "csv",
           assembly,
+          tags,
           file_type: "csv" as const,
           separator: isTsv ? "\t" : ",",
           headers: true,
@@ -908,6 +889,7 @@ function AddToWorkspaceButton({
           source_url: buildCfdbFileSourceUrl(file),
           data_type: goslingType,
           assembly,
+          tags,
           file_type: goslingType,
         };
       }
@@ -929,6 +911,7 @@ function AddToWorkspaceButton({
           name,
           data_type: processedType,
           assembly,
+          tags,
           file_type: processedType,
           cfdb_dcc: getCfdbDccSlug(file),
           cfdb_id: file.localId,
@@ -953,7 +936,7 @@ function AddToWorkspaceButton({
       await createDatasets({
         // Library files have always been added as Gosling data sources.
         body: {
-          workspace_uuid: selectedProject.uuid,
+          workspace_uuid: projectId,
           tool: "gosling",
           datasets,
         },
@@ -962,7 +945,7 @@ function AddToWorkspaceButton({
       return; // The hook's error toast says what happened.
     }
     onDone();
-  }, [selectedProject, selectedIds, createDatasets, onDone, toastError]);
+  }, [projectId, selectedIds, createDatasets, onDone, toastError]);
 
   // Disabled from the click until the add finishes, so a second click
   // can't start another add.
@@ -975,139 +958,27 @@ function AddToWorkspaceButton({
     }
   }, [handleAdd]);
 
-  const disabled = selectedIds.size === 0 || !selectedProject || adding;
-  const projectColor = selectedProject
-    ? generateAvatarColor(selectedProject.name)
-    : generateAvatarColor("");
-
   return (
-    <>
-      {/* Visual pill wrapper. The left "Add to" side is a real Button
-          that toggles disabled state; the right workspace-picker is a
-          sibling (not a descendant), so it stays clickable when the
-          Button is disabled. HTML disables all descendants of a disabled
-          <button> at the event level, so nesting doesn't work here. */}
-      <Box
-        sx={{
-          display: "inline-flex",
-          alignItems: "center",
-          bgcolor: disabled ? "#999" : "black",
-          borderRadius: "8px",
-          pl: 2,
-          pr: 0.5,
-          py: 0.5,
-          gap: 1.25,
-        }}
-      >
-        <Button
-          onClick={handleAddOnce}
-          disabled={disabled}
-          disableRipple
-          sx={{
-            color: "white",
-            textTransform: "none",
-            fontSize: 14,
-            fontWeight: 500,
-            letterSpacing: "0.28px",
-            gap: 1.25,
-            p: 0,
-            minWidth: 0,
-            "&:hover": { bgcolor: "transparent" },
-            "&.Mui-disabled": { color: "#ccc" },
-          }}
-        >
-          <Plus size={20} />
-          Add to
-        </Button>
-        <Box
-          onClick={(e) => setMenuAnchor(e.currentTarget)}
-          sx={{
-            bgcolor: "white",
-            border: "1px solid #C8CCCE",
-            borderRadius: "4px",
-            display: "flex",
-            alignItems: "center",
-            gap: 1.75,
-            p: 0.75,
-            cursor: "pointer",
-          }}
-        >
-          <Box
-            sx={{
-              bgcolor: projectColor,
-              borderRadius: "4px",
-              width: 24,
-              height: 24,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
-          >
-            <Typography
-              sx={{
-                color: "white",
-                fontSize: 16,
-                fontWeight: 500,
-                lineHeight: "24px",
-              }}
-            >
-              {selectedProject?.name?.[0]?.toUpperCase() ?? "W"}
-            </Typography>
-          </Box>
-          <Typography
-            sx={{
-              color: "black",
-              fontSize: 16,
-              fontWeight: 500,
-              lineHeight: "24px",
-              letterSpacing: "0.15px",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {selectedProject?.name ?? "Select workspace"}
-          </Typography>
-          <CaretDown size={20} color="#4E5A63" />
-        </Box>
-      </Box>
-      <Menu
-        anchorEl={menuAnchor}
-        open={Boolean(menuAnchor)}
-        onClose={() => setMenuAnchor(null)}
-      >
-        {projects.map((p) => (
-          <MenuItem
-            key={p.uuid}
-            selected={p.uuid === selectedProject?.uuid}
-            onClick={() => {
-              setSelectedProject({ uuid: p.uuid!, name: p.name });
-              setMenuAnchor(null);
-            }}
-          >
-            <Box
-              sx={{
-                bgcolor: generateAvatarColor(p.name),
-                borderRadius: "4px",
-                width: 20,
-                height: 20,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                mr: 1.5,
-                flexShrink: 0,
-              }}
-            >
-              <Typography
-                sx={{ color: "white", fontSize: 12, fontWeight: 500 }}
-              >
-                {p.name[0]?.toUpperCase()}
-              </Typography>
-            </Box>
-            {p.name}
-          </MenuItem>
-        ))}
-      </Menu>
-    </>
+    <Button
+      onClick={handleAddOnce}
+      disabled={!projectId || selectedIds.size === 0 || adding}
+      startIcon={<Plus size={20} />}
+      sx={{
+        bgcolor: "black",
+        color: "white",
+        textTransform: "none",
+        fontSize: 14,
+        fontWeight: 500,
+        letterSpacing: "0.28px",
+        borderRadius: "8px",
+        px: 2,
+        py: 1.25,
+        "&:hover": { bgcolor: "#333" },
+        "&.Mui-disabled": { bgcolor: "#999", color: "#ccc" },
+      }}
+    >
+      Add to {workspace?.name ?? "Workspace"}
+    </Button>
   );
 }
 

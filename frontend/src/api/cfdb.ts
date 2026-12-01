@@ -150,6 +150,7 @@ const DCC_FILES_QUERY_NEW = `query DccFiles($input: [FileMetadataInput!], $page:
       accessUrl
       persistentId
       genomeAssembly
+      outputType
       fileFormat {
         id
         name
@@ -165,6 +166,16 @@ const DCC_FILES_QUERY_NEW = `query DccFiles($input: [FileMetadataInput!], $page:
         abbreviation
         description
         experimentTarget
+        experimentType
+        lab
+        anatomy {
+          name
+        }
+        biosamples {
+          anatomy {
+            name
+          }
+        }
         persistentId
       }
       dcc {
@@ -184,6 +195,7 @@ const DCC_FILES_QUERY_OLD = `query DccFiles($input: [FileMetadataInput!], $page:
     accessUrl
     persistentId
     genomeAssembly
+    outputType
     fileFormat {
       id
       name
@@ -199,6 +211,16 @@ const DCC_FILES_QUERY_OLD = `query DccFiles($input: [FileMetadataInput!], $page:
       abbreviation
       description
       experimentTarget
+      experimentType
+      lab
+      anatomy {
+        name
+      }
+      biosamples {
+        anatomy {
+          name
+        }
+      }
       persistentId
     }
     dcc {
@@ -223,6 +245,10 @@ export type CfdbCollection = {
   abbreviation?: string | null;
   description?: string | null;
   experimentTarget?: string | null;
+  experimentType?: string | null;
+  lab?: string | null;
+  anatomy?: { name: string }[] | null;
+  biosamples?: { anatomy?: { name: string } | null }[] | null;
   // Resolvable URL to the collection's landing page on the DCC (e.g.
   // `https://www.encodeproject.org/experiments/ENCSR066LZB/`).
   persistentId?: string | null;
@@ -238,6 +264,8 @@ export type CfdbFile = {
   // Populated by cfdb across all DCCs we've observed.
   persistentId?: string | null;
   genomeAssembly?: string | null;
+  // What the file holds, e.g. "plus strand signal of all reads".
+  outputType?: string | null;
   fileFormat?: { id: string; name: string } | null;
   assayType?: { id: string; name: string } | null;
   collections?: CfdbCollection[] | null;

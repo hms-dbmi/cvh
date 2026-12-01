@@ -28,32 +28,35 @@ test("adding a bigwig from the data library posts it to /api/datasets/bulk with 
   await expect(bigwigRow.getByRole("checkbox")).toBeEnabled();
   await bigwigRow.getByRole("checkbox").check();
 
-  // The visible pill reads "+ Add to  [E2E Test Project]" but the
-  // workspace-name half is a sibling Box, not part of the button.
-  // The button's accessible name is just "Add to". A separate
-  // workspace-picker click is only needed when the user wants to
-  // change the target workspace — the current workspace is
-  // pre-selected via the URL.
-  await dialog.getByRole("button", { name: "Add to" }).click();
+  // Files go to the workspace the library was opened from.
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
 
-  // One bulk request for the whole selection.
-  await expect.poll(() => readRequests(page)).toContainEqual({
-    method: "POST",
-    path: "/api/datasets/bulk",
-    body: {
-      workspace_uuid: PROJECT_ID,
-      tool: "gosling",
-      datasets: [
-        {
-          name: "e2e-track.bigwig",
-          source_url: EXPECTED_SOURCE_URL,
-          data_type: "bigwig",
-          assembly: "hg38",
-          file_type: "bigwig",
-        },
-      ],
-    },
-  });
+  // One bulk request for the whole selection, tagged from the file's cfdb
+  // record (it has no assay target, so no target tag).
+  await expect
+    .poll(() => readRequests(page))
+    .toContainEqual({
+      method: "POST",
+      path: "/api/datasets/bulk",
+      body: {
+        workspace_uuid: PROJECT_ID,
+        tool: "gosling",
+        datasets: [
+          {
+            name: "e2e-track.bigwig",
+            source_url: EXPECTED_SOURCE_URL,
+            data_type: "bigwig",
+            assembly: "hg38",
+            tags: [
+              { key: "assay", tag: "Hi-C" },
+              { key: "biosample", tag: "liver" },
+              { key: "output", tag: "contact matrix" },
+            ],
+            file_type: "bigwig",
+          },
+        ],
+      },
+    });
 });
 
 test("Explore asks for AI access before showing the chat", async ({ page }) => {

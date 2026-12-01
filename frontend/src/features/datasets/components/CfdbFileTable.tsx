@@ -11,6 +11,7 @@ import {
   firstCollectionWithField,
   getFileAccession,
 } from "../../../api/cfdb";
+import { libraryTagValue } from "../libraryTags";
 
 // Most files one add to a workspace may hold, in Browse and Explore alike:
 // enough for a study, few enough to review and keep a workspace usable.
@@ -81,6 +82,8 @@ export function FileTableHead({
         <TableCell>Dataset Name</TableCell>
         <TableCell>Type</TableCell>
         <TableCell>Assay Type</TableCell>
+        <TableCell>Biosample</TableCell>
+        <TableCell>Output</TableCell>
         <TableCell>Assay Target</TableCell>
         <TableCell>Assembly</TableCell>
         <TableCell>Collections</TableCell>
@@ -205,6 +208,16 @@ export const DatasetRow = memo(function DatasetRow({
       </TableCell>
       <TableCell>
         <Typography sx={CELL_TEXT_SX}>{file.assayType?.name ?? "—"}</Typography>
+      </TableCell>
+      <TableCell>
+        <Typography sx={CELL_TEXT_SX}>
+          {libraryTagValue(file, "biosample") ?? "—"}
+        </Typography>
+      </TableCell>
+      <TableCell>
+        <Typography sx={CELL_TEXT_SX}>
+          {libraryTagValue(file, "output") ?? "—"}
+        </Typography>
       </TableCell>
       <TableCell>
         <Typography sx={CELL_TEXT_SX}>{assayTarget ?? "—"}</Typography>
