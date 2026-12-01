@@ -506,8 +506,7 @@ async function fetchDccFilesPage(
 
 /**
  * Fetch CFDB files by `localId`, throwing if cfdb can't be reached so the
- * caller can say so. Adding to a workspace uses it because a selection can
- * include files outside the rows loaded so far; Explore lists its matches.
+ * caller can say so. Explore lists the files its chat matched with it.
  */
 export async function fetchCfdbFilesByLocalIds(
   localIds: string[],
