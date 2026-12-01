@@ -172,9 +172,11 @@ function useDeleteDataset() {
 function useTagDataset() {
   const queryClient = useQueryClient();
   const client = useClient();
+  const { toastError } = useSnackbarActions();
   return client.useMutation("put", `${path}/{dataset_uuid}/tags`, {
     onSuccess: () =>
       queryClient.invalidateQueries({ predicate: invalidateGetQuery }),
+    onError: () => toastError("Failed to save tags."),
   });
 }
 

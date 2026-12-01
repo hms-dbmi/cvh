@@ -24,8 +24,10 @@ interface FormValues {
 function FormTextField({
   name,
   control,
+  maxLength,
   ...rest
-}: UseControllerProps<FormValues> & Partial<TextFieldProps>) {
+}: UseControllerProps<FormValues> &
+  Partial<TextFieldProps> & { maxLength: number }) {
   const { field, fieldState } = useController({
     name,
     control,
@@ -39,6 +41,7 @@ function FormTextField({
       {...field}
       slotProps={{
         inputLabel: { shrink: true },
+        htmlInput: { maxLength },
       }}
       size="small"
       {...rest}
@@ -104,9 +107,10 @@ export default function AddTagButton({
       const tags = formData?.tags;
 
       const tagsList = Object.values(tags)
+        // The API trims and refuses blank tags; drop them here instead.
         .map((t) => ({
-          tag: t.tagValue,
-          key: t.tagKey,
+          tag: t.tagValue.trim(),
+          key: t.tagKey.trim(),
         }))
         .filter(({ tag, key }) => tag.length && key.length);
       mutate({
@@ -146,12 +150,14 @@ export default function AddTagButton({
               name={`tags.${i}.tagKey`}
               label="Title"
               control={control}
+              maxLength={50}
               placeholder="Tag title..."
             />
             <FormTextField
               name={`tags.${i}.tagValue`}
               label="Value"
               control={control}
+              maxLength={255}
               placeholder="Tag value..."
             />
             <IconButton onClick={() => remove(i)}>
