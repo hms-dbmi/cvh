@@ -46,28 +46,59 @@ export type Tagging = {
 /**
  * Fetches the picked on-demand fields that are on for selected files that
  * don't have them yet: all of them right after a pick, and files selected
- * later. A newer request cancels the one before. Returns the fields still
- * loading.
+ * later, while earlier requests carry on. Changing the picked fields (e.g.
+ * unticking one) cancels what's running. Returns the fields still loading.
  */
 function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
   const { toastError } = useSnackbarActions();
-  const [loading, setLoading] = useState(false);
+  const [running, setRunning] = useState(0);
   const latest = useRef(tagging);
   latest.current = tagging;
+  // What's being fetched: for which fields, which files, and the requests to
+  // cancel if the fields change.
+  const inflight = useRef({
+    fields: "",
+    ids: new Set<string>(),
+    controllers: new Set<AbortController>(),
+  });
   const picked = pickedFields(tagging.edits);
+  const fields = picked.join("|");
   const missing = files.filter((file) => needsFields(file, picked));
+  const sameFields = inflight.current.fields === fields;
+  const toFetch = missing.filter(
+    (file) => !(sameFields && inflight.current.ids.has(file.localId)),
+  );
   // One request per set of fields and files, so a re-render doesn't refetch.
   const request =
-    picked.length && missing.length
-      ? `${picked.join("|")}:${missing.map((file) => file.localId).join(",")}`
+    picked.length && toFetch.length
+      ? `${fields}:${toFetch.map((file) => file.localId).join(",")}`
       : "";
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `request` stands for `picked` and `missing`.
+  // Other fields than the running requests ask for: cancel them.
   useEffect(() => {
-    if (!request) return;
+    if (inflight.current.fields === fields) return;
+    for (const controller of inflight.current.controllers) controller.abort();
+    inflight.current = { fields, ids: new Set(), controllers: new Set() };
+    setRunning(0);
+  }, [fields]);
+
+  useEffect(
+    () => () => {
+      for (const controller of inflight.current.controllers) controller.abort();
+    },
+    [],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `request` stands for `picked` and `toFetch`.
+  useEffect(() => {
+    const now = inflight.current;
+    const batch = toFetch.filter((file) => !now.ids.has(file.localId));
+    if (!request || batch.length === 0) return;
     const controller = new AbortController();
-    setLoading(true);
-    fetchLibraryFields(missing, picked, controller.signal)
+    now.controllers.add(controller);
+    for (const file of batch) now.ids.add(file.localId);
+    setRunning((n) => n + 1);
+    fetchLibraryFields(batch, picked, controller.signal)
       .then((fetched) => {
         if (!controller.signal.aborted) latest.current.onFilesChange(fetched);
       })
@@ -92,7 +123,7 @@ function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
         }
         // Name only the fields some file was still missing.
         const failed = picked.filter((key) =>
-          missing.some((file) => !file.fetchedFields?.includes(key)),
+          batch.some((file) => !file.fetchedFields?.includes(key)),
         );
         const names = failed.join(", ");
         toastError(
@@ -102,12 +133,14 @@ function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
         );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (controller.signal.aborted) return;
+        now.controllers.delete(controller);
+        for (const file of batch) now.ids.delete(file.localId);
+        setRunning((n) => n - 1);
       });
-    return () => controller.abort();
   }, [request]);
 
-  return loading
+  return running > 0
     ? picked.filter((key) =>
         missing.some((file) => !file.fetchedFields?.includes(key)),
       )
@@ -404,7 +437,7 @@ function KeyEntry({
       <Checkbox
         size="small"
         checked={on}
-        disabled={disabled}
+        // Enabled while loading: unticking is how to cancel.
         onChange={onToggle}
         sx={{ p: 0.5, ml: 0.5 }}
         slotProps={{ input: { "aria-label": `Apply ${name}` } }}

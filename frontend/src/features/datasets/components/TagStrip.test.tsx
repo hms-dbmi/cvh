@@ -318,7 +318,7 @@ describe("TagStrip", () => {
       expect(latestFiles.map((f) => f.localId)).toEqual(["a"]);
     });
 
-    it("cancels a fetch the selection has moved past", async () => {
+    it("fetches newly selected files alongside a running fetch", async () => {
       const first = deferred();
       fetchMock
         .mockImplementationOnce(first.answer)
@@ -330,16 +330,36 @@ describe("TagStrip", () => {
         screen.getByRole("button", { name: "Select the rest" }),
       );
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      // The first carries on; only the new file is asked for.
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
       expect(
         JSON.parse(fetchMock.mock.calls[1][1].body).variables.input,
-      ).toEqual([{ localId: ["a", "b"] }]);
+      ).toEqual([{ localId: ["b"] }]);
+
+      first.release();
       await vi.waitFor(() =>
-        expect(sent()[1]).toContainEqual({
-          key: "species",
-          tag: "Homo sapiens",
-        }),
+        expect(
+          sent().map((tags) => tags.find((t) => t.key === "species")),
+        ).toEqual([
+          { key: "species", tag: "Homo sapiens" },
+          { key: "species", tag: "Homo sapiens" },
+        ]),
       );
+    });
+
+    it("cancels a field's fetch when it's unticked while loading", async () => {
+      const pending = deferred();
+      fetchMock.mockImplementation(pending.answer);
+      render(<Strip />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · loading/ });
+
+      await userEvent.click(
+        screen.getByRole("checkbox", { name: "Apply species" }),
+      );
+
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(latest.library.species?.on).toBe(false);
     });
 
     it("doesn't fetch a picked field that's turned off", async () => {
