@@ -114,12 +114,22 @@ class WorkspaceOutWithMembersCount(WorkspaceOut):
     workspace_members_count: int
 
 
+class TagIn(TypedDict):
+    # The model's columns hold 50 characters; check here so a long tag is a
+    # validation error rather than a database one.
+    tag: Annotated[str, Field(min_length=1, max_length=50)]
+    key: Annotated[str, Field(min_length=1, max_length=50)]
+
+
 class GoslingDataCommon(ModelSchema):
     # cfdb emits assembly values Gosling doesn't recognize directly
     # (GRCh38, GRCm38, dm6, ce11, T2T-CHM13, …). Store them raw so we
     # don't lose information; the frontend's `toGoslingAssembly` helper
     # translates at the rendering seam (alias or inline ChromSizes).
     assembly: str = Field(max_length=50)
+    # Attached on create, e.g. a library file's assay and biosample. None
+    # rather than [] so generated clients treat it as optional.
+    tags: list[TagIn] | None = None
 
     class Meta:
         model = Dataset
@@ -390,11 +400,6 @@ class DatasetOut(ModelSchema):
             "processing_error",
             *shared_output_fields,
         ]
-
-
-class TagIn(TypedDict):
-    tag: str
-    key: str
 
 
 class TagsIn(Schema):
