@@ -8,6 +8,9 @@ Categories: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Se
 
 ## [Unreleased]
 
+### Changed
+- The CVH API now checks tag lengths: `set_dataset_tags` and `set_visualization_tags` get `422 Unprocessable Entity` for a tag with an empty key or value, a key over 50 characters, or a value over 255. Before, an empty key was accepted and an over-long value failed with a server error.
+
 ## [0.4.1] - 2026-10-09
 
 ### Fixed
