@@ -55,6 +55,9 @@ def create_dataset(request, dataset: DatasetIn):
     dataset_dict = dataset.dict()
     workspace_uuid = dataset_dict.get("workspace_uuid")
     fields, tags = _dataset_fields(dataset_dict["dataset"], dataset_dict["tool"])
+    # Tags belong to a workspace; say so rather than drop them.
+    if tags and not workspace_uuid:
+        raise HttpError(422, "Tags need a workspace_uuid.")
 
     if workspace_uuid:
         try:
@@ -67,7 +70,6 @@ def create_dataset(request, dataset: DatasetIn):
             created = Dataset.objects.create(**fields, project_key=project)
             created.tags.set(get_or_create_tags(_unique_tags(tags), project=project))
         return 201, created
-    # Tags belong to a workspace, so a dataset without one takes none.
     return 201, Dataset.objects.create(**fields, user_key=request.auth)
 
 

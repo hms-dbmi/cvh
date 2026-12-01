@@ -389,6 +389,50 @@ class CreateResponseTests(TestCase):
         self.assertEqual(body["tool"], "vitessce")
         self.assertEqual(body["tags"], [])
 
+    def test_create_dataset_attaches_tags(self):
+        from .models import Tag
+
+        chip = {"key": "assay", "tag": "ChIP-seq"}
+        response = self._post(
+            "/api/datasets",
+            {
+                "workspace_uuid": str(self.project.uuid),
+                "tool": "vitessce",
+                "dataset": {
+                    "name": "Cells",
+                    "source_url": "https://example.com/cells.h5ad",
+                    "file_type": "anndata.h5ad",
+                    # Repeated, as a client might; it's one tag.
+                    "tags": [chip, chip, {"key": "lab", "tag": "x" * 255}],
+                },
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            sorted((t["key"], t["tag"]) for t in response.json()["tags"]),
+            [("assay", "ChIP-seq"), ("lab", "x" * 255)],
+        )
+        self.assertEqual(Tag.objects.filter(project_key=self.project).count(), 2)
+
+    def test_create_dataset_refuses_tags_without_a_workspace(self):
+        response = self._post(
+            "/api/datasets",
+            {
+                "dataset": {
+                    "name": "a.bw",
+                    "source_url": "https://example.com/a.bw",
+                    "file_type": "bigwig",
+                    "data_type": "bigwig",
+                    "assembly": "hg38",
+                    "tags": [{"key": "assay", "tag": "ChIP-seq"}],
+                },
+            },
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertFalse(Dataset.objects.exists())
+
 
 class BulkCreateDatasetsTests(TestCase):
     """POST /api/datasets/bulk adds many files to a workspace in one request:

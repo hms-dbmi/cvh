@@ -306,6 +306,7 @@ class VitessceDataset(ModelSchema):
         ]
         | None
     ) = None
+    tags: list[TagIn] | None = None
 
     class Meta:
         model = Dataset
