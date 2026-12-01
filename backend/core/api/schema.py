@@ -115,9 +115,9 @@ class WorkspaceOutWithMembersCount(WorkspaceOut):
 
 
 class TagIn(TypedDict):
-    # The model's columns hold 50 characters; check here so a long tag is a
-    # validation error rather than a database one.
-    tag: Annotated[str, Field(min_length=1, max_length=50)]
+    # The model's column lengths, checked here so a long tag is a validation
+    # error rather than a database one.
+    tag: Annotated[str, Field(min_length=1, max_length=255)]
     key: Annotated[str, Field(min_length=1, max_length=50)]
 
 

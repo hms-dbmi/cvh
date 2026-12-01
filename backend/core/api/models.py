@@ -141,7 +141,8 @@ class Tag(models.Model):
     """
 
     tag = models.CharField(
-        max_length=50,
+        # Long enough for library values like full cell type names.
+        max_length=255,
         help_text="The tag's label value.",
     )
     key = models.CharField(

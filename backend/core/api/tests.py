@@ -481,7 +481,7 @@ class BulkCreateDatasetsTests(TestCase):
         from .models import Tag
 
         response = self._bulk(
-            [self._bigwig("a.bw", [{"key": "assay", "tag": "x" * 51}])]
+            [self._bigwig("a.bw", [{"key": "assay", "tag": "x" * 256}])]
         )
 
         self.assertEqual(response.status_code, 422)
