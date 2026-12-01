@@ -532,6 +532,22 @@ class BulkCreateDatasetsTests(TestCase):
         self.assertFalse(Dataset.objects.exists())
         self.assertFalse(Tag.objects.exists())
 
+    def test_trims_tags_and_rejects_blank_ones(self):
+        from .models import Tag
+
+        response = self._bulk([self._bigwig("a.bw", [{"key": "assay", "tag": "   "}])])
+        self.assertEqual(response.status_code, 422)
+
+        self._bulk(
+            [
+                self._bigwig("a.bw", [{"key": " assay ", "tag": " ChIP-seq"}]),
+                self._bigwig("b.bw", [{"key": "assay", "tag": "ChIP-seq "}]),
+            ]
+        )
+        self.assertEqual(
+            list(Tag.objects.values_list("key", "tag")), [("assay", "ChIP-seq")]
+        )
+
     def test_creates_every_dataset_with_cfdb_urls(self):
         bam = {
             "name": "reads.bam",

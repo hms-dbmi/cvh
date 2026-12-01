@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from django.contrib.auth.models import User
 from ninja import ModelSchema, Schema
-from pydantic import UUID4, EmailStr, Field, model_validator
+from pydantic import UUID4, EmailStr, Field, StringConstraints, model_validator
 
 from .models import Dataset, Project, ProjectMember, Tag, VisualizationConf
 
@@ -115,10 +115,15 @@ class WorkspaceOutWithMembersCount(WorkspaceOut):
 
 
 class TagIn(TypedDict):
-    # The model's column lengths, checked here so a long tag is a validation
+    # Trimmed, so " ChIP-seq" is the same tag as "ChIP-seq" and a blank one is
+    # refused; then the model's column lengths, so a long tag is a validation
     # error rather than a database one.
-    tag: Annotated[str, Field(min_length=1, max_length=255)]
-    key: Annotated[str, Field(min_length=1, max_length=50)]
+    tag: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+    ]
+    key: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+    ]
 
 
 class GoslingDataCommon(ModelSchema):
