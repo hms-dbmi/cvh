@@ -960,6 +960,8 @@ export interface components {
         GoslingDatasetSimple: {
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -995,6 +997,8 @@ export interface components {
             ][] | null;
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1029,6 +1033,8 @@ export interface components {
             cfdb_id?: string | null;
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1058,6 +1064,8 @@ export interface components {
         GoslingDesignerCSV: {
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1106,6 +1114,8 @@ export interface components {
             ][] | null;
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1135,6 +1145,8 @@ export interface components {
         GoslingDesignerMultiVec: {
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1162,6 +1174,13 @@ export interface components {
             file_type: "multivec";
             /** Row Names */
             row_names: string[];
+        };
+        /** TagIn */
+        TagIn: {
+            /** Tag */
+            tag: string;
+            /** Key */
+            key: string;
         };
         /**
          * VitessceDataset
@@ -1422,13 +1441,6 @@ export interface components {
              * @description For CSV: field separator character (e.g. ',' or '\t').
              */
             separator?: string | null;
-        };
-        /** TagIn */
-        TagIn: {
-            /** Tag */
-            tag: string;
-            /** Key */
-            key: string;
         };
         /** TagsIn */
         TagsIn: {
