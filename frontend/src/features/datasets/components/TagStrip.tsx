@@ -188,7 +188,26 @@ export default function TagStrip({
   const menuId = useId();
   const buttonId = useId();
   const loading = useLibraryFieldFetch(files, tagging);
-  if (files.length === 0) return null;
+  // Shown before anything is selected, so selecting the first dataset fills
+  // the strip in place instead of pushing the table down.
+  if (files.length === 0) {
+    return (
+      <Stack spacing={1} sx={STRIP_SX}>
+        <StripTitle>Tags</StripTitle>
+        <Typography
+          sx={{
+            fontSize: 13,
+            color: "grey.800",
+            minHeight: ROW_HEIGHT,
+            display: "flex",
+            alignItems: "center",
+          }}
+        >
+          Select datasets to see and edit their tags.
+        </Typography>
+      </Stack>
+    );
+  }
   // Where the library values come from, e.g. ENCODE: the selected files
   // are all from the one library open in the dialog.
   const source = getDccShortName(files[0].dcc);
@@ -305,24 +324,17 @@ export default function TagStrip({
   }
 
   return (
-    <Stack
-      spacing={1}
-      sx={{
-        border: "1px solid",
-        borderColor: "grey.300",
-        borderRadius: "8px",
-        bgcolor: "grey.50",
-        px: 2,
-        py: 1.5,
-      }}
-    >
-      <Stack direction="row" spacing={1} alignItems="center">
-        <Tag size={18} aria-hidden />
-        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-          Tags for the {plural(files.length, "selected dataset")}
-        </Typography>
-      </Stack>
-      <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
+    <Stack spacing={1} sx={STRIP_SX}>
+      <StripTitle>
+        Tags for the {plural(files.length, "selected dataset")}
+      </StripTitle>
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        gap={1}
+        alignItems="center"
+        sx={{ minHeight: ROW_HEIGHT }}
+      >
         {libraryKeys.map(({ key, count, edit }) => (
           <KeyEntry
             key={key}
@@ -419,6 +431,27 @@ export default function TagStrip({
         </Alert>
       )}
       {editor}
+    </Stack>
+  );
+}
+
+const STRIP_SX = {
+  border: "1px solid",
+  borderColor: "grey.300",
+  borderRadius: "8px",
+  bgcolor: "grey.50",
+  px: 2,
+  py: 1.5,
+} as const;
+
+// A row of tags, and the empty state's text, take the same height.
+const ROW_HEIGHT = 34;
+
+function StripTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <Stack direction="row" spacing={1} alignItems="center">
+      <Tag size={18} aria-hidden />
+      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{children}</Typography>
     </Stack>
   );
 }

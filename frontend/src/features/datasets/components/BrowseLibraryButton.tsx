@@ -730,11 +730,9 @@ function DccDetailView({
           )}
         </Stack>
 
-        {selected.size > 0 && (
-          <Box sx={{ mb: 2 }}>
-            <TagStrip files={[...selected.values()]} tagging={tagging} />
-          </Box>
-        )}
+        <Box sx={{ mb: 2 }}>
+          <TagStrip files={[...selected.values()]} tagging={tagging} />
+        </Box>
 
         {isLoading ? (
           <Stack alignItems="center" py={4}>

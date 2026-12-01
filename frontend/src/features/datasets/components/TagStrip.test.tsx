@@ -97,6 +97,17 @@ describe("TagStrip", () => {
     latestFiles = files;
   });
 
+  it("says what it's for before anything is selected", () => {
+    render(<Strip initial={[]} />);
+    expect(screen.getByText("Tags")).toBeInTheDocument();
+    expect(
+      screen.getByText("Select datasets to see and edit their tags."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add Tag" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("keeps a tag whose values are all left out, so it can be reset", async () => {
     render(<Strip />);
     await openKey("biosample");
