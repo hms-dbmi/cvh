@@ -84,6 +84,7 @@ describe("LibraryTagEditor", () => {
   const renderEditor = () => {
     const props = {
       libraryKey: "biosample" as const,
+      sourceName: "ENCODE",
       appliedKeys: new Set(["assay"]),
       initial: {
         key: "biosample",
@@ -98,7 +99,6 @@ describe("LibraryTagEditor", () => {
           },
         ],
       },
-      fileCount: 4,
       onDone: vi.fn(),
       onReset: vi.fn(),
       onCancel: vi.fn(),
@@ -134,7 +134,6 @@ describe("LibraryTagEditor", () => {
 
     expect(props.onDone).toHaveBeenCalledWith({
       key: "cell line",
-      on: true,
       rows: [
         { source: "IMR-90", tag: "IMR90", on: true, count: 2 },
         {
@@ -154,15 +153,17 @@ describe("LibraryTagEditor", () => {
     );
     expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
 
-    // Not once the tag is off: its values aren't used.
-    await userEvent.click(screen.getByLabelText("Apply this tag"));
+    // Not once that value is left out.
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Apply IMR-90" }),
+    );
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 
   it("resets to the library's values", async () => {
     const props = renderEditor();
     await userEvent.click(
-      screen.getByRole("button", { name: "Reset to Library Values" }),
+      screen.getByRole("button", { name: "Reset to ENCODE Values" }),
     );
     expect(props.onReset).toHaveBeenCalled();
   });

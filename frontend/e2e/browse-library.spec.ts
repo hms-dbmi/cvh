@@ -65,14 +65,19 @@ async function selectBigwig(page: Page) {
   await page.getByRole("button", { name: "Browse Library" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("4D NUCLEOME DATA COORDINATION").click();
-  await dialog
-    .getByRole("row")
-    .filter({ hasText: "e2e-track.bigwig" })
-    .getByRole("checkbox")
-    .check();
-  await expect(
-    dialog.getByText("Tags for the 1 selected dataset"),
-  ).toBeVisible();
+  const row = dialog.getByRole("row").filter({ hasText: "e2e-track.bigwig" });
+  // The row's distance below the strip's title, which survives scrolling.
+  const gap = async (title: string) => {
+    const [r, t] = await Promise.all([
+      row.boundingBox(),
+      dialog.getByText(title, { exact: true }).boundingBox(),
+    ]);
+    return (r?.y ?? 0) - (t?.y ?? 0);
+  };
+  const before = await gap("Tags");
+  await row.getByRole("checkbox").check();
+  // The strip fills in place, so the table doesn't jump.
+  expect(await gap("Tags for the 1 selected dataset")).toBe(before);
   return dialog;
 }
 
