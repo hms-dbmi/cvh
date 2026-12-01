@@ -79,11 +79,21 @@ describe("exploreSummary", () => {
   });
 });
 
-function Table({ fileIds }: { fileIds: string[] }) {
-  const [selected, setSelected] = useState<SelectedFiles>(new Map());
+// The last selection the table made, to check what it kept.
+let lastSelected: SelectedFiles = new Map();
+function Table({
+  fileIds,
+  initial = new Map(),
+}: {
+  fileIds: string[];
+  initial?: SelectedFiles;
+}) {
+  const [selected, setSelected] = useState<SelectedFiles>(initial);
   const [edits, setEdits] = useState(EMPTY_TAG_EDITS);
+  lastSelected = selected;
   return (
     <ExploreFileTable
+      dccId="dcc"
       fileIds={fileIds}
       selected={selected}
       setSelected={setSelected}
@@ -92,13 +102,16 @@ function Table({ fileIds }: { fileIds: string[] }) {
   );
 }
 
-function renderTable(fileIds = ["f-bigwig", "f-fastq"]) {
+function renderTable(
+  fileIds = ["f-bigwig", "f-fastq"],
+  initial?: SelectedFiles,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <Table fileIds={fileIds} />
+      <Table fileIds={fileIds} initial={initial} />
     </QueryClientProvider>,
   );
 }
@@ -208,6 +221,40 @@ describe("ExploreFileTable", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("b.fastq")).not.toBeInTheDocument();
+  });
+
+  it("lists this library's file, not another's with the same ID", async () => {
+    const otherLibrary = {
+      ...bigwig,
+      filename: "other.bigwig",
+      dcc: { id: "other", dccName: "Other", dccAbbreviation: "OTHER" },
+    } as CfdbFile;
+    // cfdb returns the other library's file last.
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, otherLibrary]));
+    renderTable(["f-bigwig"]);
+
+    expect(await screen.findByText("a.bigwig")).toBeInTheDocument();
+    expect(screen.queryByText("other.bigwig")).not.toBeInTheDocument();
+  });
+
+  it("keeps selected files' records when selecting all", async () => {
+    const bigwig2 = { ...bigwig, localId: "f-bigwig-2", filename: "c.bigwig" };
+    // Already selected; its record may hold fields fetched for tags.
+    const kept = { ...bigwig };
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, bigwig2, fastq]));
+    renderTable(
+      ["f-bigwig", "f-bigwig-2", "f-fastq"],
+      new Map([["f-bigwig", kept]]),
+    );
+    await rowFor("c.bigwig");
+
+    // The header checkbox, not the tag strip's above the table.
+    fireEvent.click(
+      within(screen.getByRole("table")).getAllByRole("checkbox")[0],
+    );
+
+    expect([...lastSelected.keys()].sort()).toEqual(["f-bigwig", "f-bigwig-2"]);
+    expect(lastSelected.get("f-bigwig")).toBe(kept);
   });
 
   it("says when matched files aren't in cfdb", async () => {

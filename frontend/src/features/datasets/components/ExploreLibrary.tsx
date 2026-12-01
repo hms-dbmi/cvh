@@ -142,6 +142,7 @@ export default function ExploreLibrary({
       )}
       {selectingIds && (
         <ExploreFileTable
+          dccId={dcc.id}
           fileIds={selectingIds}
           selected={selected}
           setSelected={setSelected}
@@ -153,11 +154,14 @@ export default function ExploreLibrary({
 }
 
 export function ExploreFileTable({
+  dccId,
   fileIds,
   selected,
   setSelected,
   tagging,
 }: {
+  // The library being explored; the lookup by ID spans every library.
+  dccId: string;
   fileIds: string[];
   selected: SelectedFiles;
   setSelected: React.Dispatch<React.SetStateAction<SelectedFiles>>;
@@ -175,17 +179,18 @@ export function ExploreFileTable({
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-  // Only the files asked for, once each: the lookup isn't scoped to one
-  // library, so another library's file with the same ID can come back.
+  // Only the files asked for, once each, from this library: the lookup isn't
+  // scoped to one, so another library's file with the same ID can come back,
+  // and it would be added in place of this one.
   const listed = useMemo(() => {
     const requested = new Set(fileIds);
     const byId = new Map(
       (files ?? [])
-        .filter((file) => requested.has(file.localId))
+        .filter((file) => requested.has(file.localId) && file.dcc.id === dccId)
         .map((file) => [file.localId, file]),
     );
     return Array.from(byId.values());
-  }, [files, fileIds]);
+  }, [files, fileIds, dccId]);
 
   // Same rule as Browse: only formats CVH can visualize are selectable.
   const selectable = useMemo(
@@ -213,8 +218,12 @@ export function ExploreFileTable({
   );
 
   const handleToggleAll = useCallback(() => {
+    // Files already selected keep their records, which may hold fields
+    // fetched for tags.
     setSelected((prev) =>
-      prev.size === selectable.size ? new Map() : new Map(selectable),
+      prev.size === selectable.size
+        ? new Map()
+        : new Map([...selectable, ...prev]),
     );
   }, [selectable, setSelected]);
 
