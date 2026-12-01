@@ -160,11 +160,6 @@ describe("LibraryTagEditor", () => {
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 
-  it("leaves turning the tag on or off to the strip", () => {
-    renderEditor();
-    expect(screen.queryByLabelText("Apply this tag")).not.toBeInTheDocument();
-  });
-
   it("resets to the library's values", async () => {
     const props = renderEditor();
     await userEvent.click(

@@ -462,7 +462,7 @@ describe("TagStrip", () => {
 
       await vi.waitFor(() =>
         expect(useSnackbarStore.getState().message?.message).toMatch(
-          /Couldn’t load species/,
+          /Couldn’t load species from ENCODE/,
         ),
       );
       expect(
