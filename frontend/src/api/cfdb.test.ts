@@ -39,7 +39,9 @@ describe("fetchCfdbFilesByLocalIds", () => {
     );
 
     await expect(
-      fetchCfdbFilesByLocalIds(["a"], "collections { analyteClass }"),
+      fetchCfdbFilesByLocalIds(["a"], {
+        extraFields: "collections { analyteClass }",
+      }),
     ).rejects.toThrow("no such field");
 
     // One query, no fallback to a shape that would fail the same way.

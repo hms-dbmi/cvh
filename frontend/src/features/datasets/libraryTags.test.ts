@@ -318,7 +318,9 @@ describe("on-demand library fields", () => {
       ],
     });
     const edits: TagEdits = {
-      library: { "analyte class": { key: "analyte class", on: true, values: {} } },
+      library: {
+        "analyte class": { key: "analyte class", on: true, values: {} },
+      },
       custom: [{ key: "set", tag: "a", on: true }],
     };
     expect(fileTags(f, edits).map((t) => t.key)).toEqual([
@@ -433,8 +435,45 @@ describe("fetchLibraryFields", () => {
     expect(fetched.biologicalReplicates).toBe("1");
   });
 
+  it("takes what cfdb could answer when it errors on some records", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({
+            data: {
+              files: {
+                items: [
+                  file({ localId: "a", biologicalReplicates: "1" }),
+                  file({ localId: "b", biologicalReplicates: null }),
+                ],
+              },
+            },
+            errors: [{ message: "bad value", path: ["files", "items", 1] }],
+          }),
+        ),
+      ),
+    );
+
+    const fetched = await fetchLibraryFields(
+      [file({ localId: "a" }), file({ localId: "b" })],
+      ["replicate"],
+    );
+
+    expect(fetched.map((f) => libraryTagValue(f, "replicate"))).toEqual([
+      "1",
+      null,
+    ]);
+    // Both count as fetched, so the strip and the add don't keep asking.
+    expect(fetched.every((f) => f.fetchedFields?.includes("replicate"))).toBe(
+      true,
+    );
+  });
+
   it("fetches at add time only the files missing a picked field that's on", async () => {
-    const fetchMock = answer([file({ localId: "b", biologicalReplicates: "2" })]);
+    const fetchMock = answer([
+      file({ localId: "b", biologicalReplicates: "2" }),
+    ]);
     const on: TagEdits = {
       library: { replicate: { key: "replicate", on: true, values: {} } },
       custom: [],
@@ -494,8 +533,8 @@ describe("fetchLibraryFields", () => {
       // Not in cfdb any more: kept as it was, marked so it isn't asked again.
       ["gone", undefined],
     ]);
-    expect(fetched.every((f) => f.fetchedFields?.join() === "replicate,species")).toBe(
-      true,
-    );
+    expect(
+      fetched.every((f) => f.fetchedFields?.join() === "replicate,species"),
+    ).toBe(true);
   });
 });

@@ -542,8 +542,13 @@ async function fetchDccFilesPage(
  */
 export async function fetchCfdbFilesByLocalIds(
   localIds: string[],
-  extraFields = "",
-  signal?: AbortSignal,
+  {
+    extraFields = "",
+    signal,
+    // Accept files that came back with errors on some fields (those fields
+    // are null), rather than failing every file.
+    partial = false,
+  }: { extraFields?: string; signal?: AbortSignal; partial?: boolean } = {},
 ): Promise<CfdbFile[]> {
   const query = dccFilesQuery(`${FILE_FIELDS}\n${extraFields}`);
   // cfdb returns at most one page per request, so ask a page of IDs at a time.
@@ -556,8 +561,9 @@ export async function fetchCfdbFilesByLocalIds(
       fetchGraphQL(
         query,
         { input: [{ localId: ids }], pageSize: DCC_FILES_PAGE_SIZE },
-        // A partial answer would look like files missing from the library.
-        true,
+        // Otherwise a partial answer would look like files missing from the
+        // library.
+        !partial,
         signal,
       ).then((data) => readFilesItems<CfdbFile>(data)),
     ),

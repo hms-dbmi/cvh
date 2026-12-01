@@ -56,9 +56,13 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
     // first is used: files with several are rare in cfdb.
     read: (f) =>
       firstNamed(
-        f.collections?.flatMap((c) => c.biosamples ?? []).map((b) => b.anatomy?.name),
+        f.collections
+          ?.flatMap((c) => c.biosamples ?? [])
+          .map((b) => b.anatomy?.name),
       ) ??
-      firstNamed(f.collections?.flatMap((c) => c.anatomy ?? []).map((a) => a.name)),
+      firstNamed(
+        f.collections?.flatMap((c) => c.anatomy ?? []).map((a) => a.name),
+      ),
   },
   { key: "output", defaultOn: true, read: (f) => f.outputType },
   {
@@ -84,10 +88,12 @@ export const LIBRARY_FIELDS: ReadonlyArray<LibraryField> = [
     // The collection's subjects, else its biosamples'.
     read: (f) =>
       firstNamed(
-        f.collections?.flatMap((c) => [
-          ...(c.subjects ?? []),
-          ...(c.biosamples ?? []).flatMap((b) => b.subjects ?? []),
-        ]).map((s) => s.taxonomy?.name),
+        f.collections
+          ?.flatMap((c) => [
+            ...(c.subjects ?? []),
+            ...(c.biosamples ?? []).flatMap((b) => b.subjects ?? []),
+          ])
+          .map((s) => s.taxonomy?.name),
       ),
   },
   {
@@ -182,10 +188,11 @@ export async function fetchLibraryFields(
   signal?: AbortSignal,
 ): Promise<CfdbFile[]> {
   const extra = keys.map((key) => fieldFor(key)?.fields ?? "").join("\n");
+  // Leniently: a record cfdb errors on just gets no value for the field, and
+  // is marked fetched, rather than failing every file (and every add).
   const fetched = await fetchCfdbFilesByLocalIds(
     files.map((file) => file.localId),
-    extra,
-    signal,
+    { extraFields: extra, signal, partial: true },
   );
   // The lookup isn't scoped to one library, and an ID is only unique within
   // one, so match on both.
