@@ -68,6 +68,28 @@ describe("TagStrip", () => {
     expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
   });
 
+  it("resets a tag's values without turning it off", async () => {
+    render(<Strip />);
+    // Lab is off by default.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Apply lab" }));
+    await openKey("lab");
+    const lab = within(editor()).getByRole("textbox", {
+      name: "Tag for Some Lab",
+    });
+    await userEvent.clear(lab);
+    await userEvent.type(lab, "Mine");
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+    expect(sent()[0]).toContainEqual({ key: "lab", tag: "Mine" });
+
+    await openKey("lab");
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Reset to Library Values" }),
+    );
+    expect(sent()[0]).toContainEqual({ key: "lab", tag: "Some Lab" });
+  });
+
   it("merges values renamed alike into one tag", async () => {
     render(<Strip />);
     await openKey("biosample");

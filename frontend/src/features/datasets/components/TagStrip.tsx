@@ -102,8 +102,8 @@ export default function TagStrip({
         appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
         onReset={() => {
-          const { [libraryKey]: _, ...library } = edits.library;
-          onChange({ ...edits, library });
+          // Back to the library's title and values, still on or off as now.
+          setLibrary(libraryKey, { key: libraryKey, on: edit.on, values: {} });
           setEditing(null);
         }}
         onDone={(result) => {
