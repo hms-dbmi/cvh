@@ -121,7 +121,9 @@ function TagCell({
   selected: boolean;
 }) {
   const tag = selected && resolvedLibraryTag(file, tagKey, edits);
-  if (tag) return <Chip size="small" label={tag} />;
+  if (tag) {
+    return <Chip size="small" label={tag} title={tag} sx={{ maxWidth: 240 }} />;
+  }
   return (
     <Typography sx={{ fontSize: 14, color: "#4E5A63" }}>
       {libraryTagValue(file, tagKey) ?? "—"}
