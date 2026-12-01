@@ -1,5 +1,4 @@
 import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -17,6 +16,7 @@ import {
   useContext,
   useState,
 } from "react";
+import TagChip from "../components/TagChip";
 import { useGetPublishedVisualization } from "../features/visualizations/api/useVisualizations";
 import { BottomBar } from "../features/visualizations/components/BottomBar";
 import formatVisualization from "../features/visualizations/utils/formatVisualization";
@@ -109,28 +109,7 @@ function PublishedVisualizationPanel({
             >
               <Tag size={20} color="#4E5A63" />
               {viz?.tags.map((t) => (
-                <Chip
-                  key={t.key + t.tag}
-                  label={
-                    <>
-                      <Typography
-                        variant="subtitle1"
-                        component="span"
-                        sx={{ fontSize: 12 }}
-                        marginRight={0.5}
-                      >
-                        {t.key}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        component="span"
-                        sx={{ fontSize: 12 }}
-                      >
-                        {t.tag}
-                      </Typography>
-                    </>
-                  }
-                />
+                <TagChip key={t.key + t.tag} tagKey={t.key} tag={t.tag} />
               ))}
             </Stack>
           )}

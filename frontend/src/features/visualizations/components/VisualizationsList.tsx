@@ -30,6 +30,7 @@ import { useParams } from "@tanstack/react-router";
 import { formatRelative } from "date-fns";
 import { useCallback, useState } from "react";
 import DialogButtonCopy from "@/components/DialogButtonCopy";
+import TagChip from "@/components/TagChip";
 import DatasetTagsSelect from "@/features/datasets/components/DatasetTagsSelect";
 import { useVisualizationFiltersStore } from "@/features/visualizations/hooks/useVisualizationFiltersStore";
 import posthog from "@/posthog";
@@ -267,28 +268,7 @@ function VisualizationListItem({
             <Tag size={20} color="#4E5A63" />
             <ToolBadge tool={v.tool} />
             {v?.tags.map((t) => (
-              <Chip
-                key={t.key + t.tag}
-                label={
-                  <>
-                    <Typography
-                      variant="subtitle1"
-                      component="span"
-                      sx={{ fontSize: 12 }}
-                      marginRight={0.5}
-                    >
-                      {t.key}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      component="span"
-                      sx={{ fontSize: 12 }}
-                    >
-                      {t.tag}
-                    </Typography>
-                  </>
-                }
-              />
+              <TagChip key={t.key + t.tag} tagKey={t.key} tag={t.tag} />
             ))}
           </Stack>
           {v?.published && (

@@ -140,9 +140,11 @@ function useGetPublishedVisualizations({
 function useTagVisualization() {
   const queryClient = useQueryClient();
   const client = useClient();
+  const { toastError } = useSnackbarActions();
   return client.useMutation("put", `${path}/{visualization_uuid}/tags`, {
     onSuccess: () =>
       queryClient.invalidateQueries({ predicate: invalidateGetQuery }),
+    onError: () => toastError("Failed to save tags."),
   });
 }
 

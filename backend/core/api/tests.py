@@ -285,6 +285,70 @@ class RemoveDuplicateMembersMigrationTests(TransactionTestCase):
         self.assertEqual(list(rows.values_list("permissions", flat=True)), [3])
 
 
+class MergeDuplicateTagsMigrationTests(TransactionTestCase):
+    """0037 merges duplicate tags before adding its constraint, keeping what
+    each dataset was tagged with."""
+
+    _migrate = RemoveDuplicateMembersMigrationTests._migrate
+
+    def test_moves_datasets_onto_one_tag(self):
+        apps = self._migrate("0036_yac_access_request")
+        User = apps.get_model("auth", "User")
+        Project = apps.get_model("api", "Project")
+        Dataset = apps.get_model("api", "Dataset")
+        Tag = apps.get_model("api", "Tag")
+        user = User.objects.create(username="dup", email="dup@example.com")
+        project = Project.objects.create(name="Dup", user_key=user)
+        first, second = (
+            Tag.objects.create(key="assay", tag="ChIP-seq", project_key=project)
+            for _ in range(2)
+        )
+        # Tags without a workspace aren't covered by the constraint.
+        Tag.objects.create(key="assay", tag="ChIP-seq")
+        Tag.objects.create(key="assay", tag="ChIP-seq")
+        dataset = Dataset.objects.create(
+            name="a.bw", file_type="bigwig", assembly="hg38", project_key=project
+        )
+        dataset.tags.add(second)
+
+        apps = self._migrate("0037_tag_unique_per_workspace")
+
+        Tag = apps.get_model("api", "Tag")
+        rows = Tag.objects.filter(project_key_id=project.pk)
+        self.assertEqual(list(rows.values_list("pk", flat=True)), [first.pk])
+        dataset = apps.get_model("api", "Dataset").objects.get(pk=dataset.pk)
+        self.assertEqual(list(dataset.tags.values_list("pk", flat=True)), [first.pk])
+        self.assertEqual(Tag.objects.filter(project_key=None).count(), 2)
+
+    def test_merges_tags_that_differ_only_by_whitespace(self):
+        apps = self._migrate("0036_yac_access_request")
+        User = apps.get_model("auth", "User")
+        Project = apps.get_model("api", "Project")
+        VisualizationConf = apps.get_model("api", "VisualizationConf")
+        Tag = apps.get_model("api", "Tag")
+        user = User.objects.create(username="ws", email="ws@example.com")
+        project = Project.objects.create(name="Ws", user_key=user)
+        padded = Tag.objects.create(key="assay", tag=" ChIP-seq", project_key=project)
+        trailing = Tag.objects.create(
+            key="assay ", tag="ChIP-seq ", project_key=project
+        )
+        # Alone, but padded: trimmed so a new "Hi-C" finds it.
+        lone = Tag.objects.create(key="assay", tag=" Hi-C ", project_key=project)
+        viz = VisualizationConf.objects.create(project_key=project, name="Viz")
+        viz.tags.add(trailing)
+
+        apps = self._migrate("0037_tag_unique_per_workspace")
+
+        Tag = apps.get_model("api", "Tag")
+        rows = Tag.objects.filter(project_key_id=project.pk).order_by("pk")
+        self.assertEqual(
+            list(rows.values_list("pk", "key", "tag")),
+            [(padded.pk, "assay", "ChIP-seq"), (lone.pk, "assay", "Hi-C")],
+        )
+        viz = apps.get_model("api", "VisualizationConf").objects.get(pk=viz.pk)
+        self.assertEqual(list(viz.tags.values_list("pk", flat=True)), [padded.pk])
+
+
 class CreateResponseTests(TestCase):
     """POST /api/workspaces and POST /api/datasets return the created
     record (uuid included), so API clients can act on it without a
@@ -353,6 +417,50 @@ class CreateResponseTests(TestCase):
         self.assertEqual(body["tool"], "vitessce")
         self.assertEqual(body["tags"], [])
 
+    def test_create_dataset_attaches_tags(self):
+        from .models import Tag
+
+        chip = {"key": "assay", "tag": "ChIP-seq"}
+        response = self._post(
+            "/api/datasets",
+            {
+                "workspace_uuid": str(self.project.uuid),
+                "tool": "vitessce",
+                "dataset": {
+                    "name": "Cells",
+                    "source_url": "https://example.com/cells.h5ad",
+                    "file_type": "anndata.h5ad",
+                    # Repeated, as a client might; it's one tag.
+                    "tags": [chip, chip, {"key": "lab", "tag": "x" * 255}],
+                },
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            sorted((t["key"], t["tag"]) for t in response.json()["tags"]),
+            [("assay", "ChIP-seq"), ("lab", "x" * 255)],
+        )
+        self.assertEqual(Tag.objects.filter(project_key=self.project).count(), 2)
+
+    def test_create_dataset_refuses_tags_without_a_workspace(self):
+        response = self._post(
+            "/api/datasets",
+            {
+                "dataset": {
+                    "name": "a.bw",
+                    "source_url": "https://example.com/a.bw",
+                    "file_type": "bigwig",
+                    "data_type": "bigwig",
+                    "assembly": "hg38",
+                    "tags": [{"key": "assay", "tag": "ChIP-seq"}],
+                },
+            },
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertFalse(Dataset.objects.exists())
+
 
 class BulkCreateDatasetsTests(TestCase):
     """POST /api/datasets/bulk adds many files to a workspace in one request:
@@ -384,14 +492,89 @@ class BulkCreateDatasetsTests(TestCase):
         )
 
     @staticmethod
-    def _bigwig(name):
-        return {
+    def _bigwig(name, tags=None):
+        dataset = {
             "name": name,
             "source_url": f"https://example.com/{name}",
             "file_type": "bigwig",
             "data_type": "bigwig",
             "assembly": "hg38",
         }
+        if tags is not None:
+            dataset["tags"] = tags
+        return dataset
+
+    def test_attaches_tags(self):
+        from .models import Tag
+
+        chip = {"key": "assay", "tag": "ChIP-seq"}
+        imr90 = {"key": "biosample", "tag": "IMR-90"}
+
+        response = self._bulk(
+            [self._bigwig("a.bw", [chip, imr90]), self._bigwig("b.bw", [chip])]
+        )
+
+        self.assertEqual(response.status_code, 201)
+        # Shared tags are one row each, in this workspace.
+        self.assertEqual(Tag.objects.filter(project_key=self.project).count(), 2)
+        a = Dataset.objects.get(name="a.bw")
+        b = Dataset.objects.get(name="b.bw")
+        self.assertEqual(
+            sorted(a.tags.values_list("key", "tag")),
+            [("assay", "ChIP-seq"), ("biosample", "IMR-90")],
+        )
+        self.assertEqual(
+            list(b.tags.values_list("key", "tag")), [("assay", "ChIP-seq")]
+        )
+
+    def test_reuses_workspace_tags(self):
+        from .models import Tag
+
+        existing = Tag.objects.create(
+            key="assay", tag="ChIP-seq", project_key=self.project
+        )
+
+        self._bulk([self._bigwig("a.bw", [{"key": "assay", "tag": "ChIP-seq"}])])
+
+        self.assertEqual(Tag.objects.count(), 1)
+        self.assertEqual(list(Dataset.objects.get(name="a.bw").tags.all()), [existing])
+
+    def test_skipped_files_get_no_tags(self):
+        from .models import Tag
+
+        self._bulk([self._bigwig("a.bw")])
+
+        self._bulk([self._bigwig("a.bw", [{"key": "assay", "tag": "ChIP-seq"}])])
+
+        self.assertFalse(Dataset.objects.get(name="a.bw").tags.exists())
+        self.assertFalse(Tag.objects.exists())
+
+    def test_rejects_long_tags(self):
+        from .models import Tag
+
+        response = self._bulk(
+            [self._bigwig("a.bw", [{"key": "assay", "tag": "x" * 256}])]
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertFalse(Dataset.objects.exists())
+        self.assertFalse(Tag.objects.exists())
+
+    def test_trims_tags_and_rejects_blank_ones(self):
+        from .models import Tag
+
+        response = self._bulk([self._bigwig("a.bw", [{"key": "assay", "tag": "   "}])])
+        self.assertEqual(response.status_code, 422)
+
+        self._bulk(
+            [
+                self._bigwig("a.bw", [{"key": " assay ", "tag": " ChIP-seq"}]),
+                self._bigwig("b.bw", [{"key": "assay", "tag": "ChIP-seq "}]),
+            ]
+        )
+        self.assertEqual(
+            list(Tag.objects.values_list("key", "tag")), [("assay", "ChIP-seq")]
+        )
 
     def test_creates_every_dataset_with_cfdb_urls(self):
         bam = {

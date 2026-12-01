@@ -11,10 +11,21 @@ import {
   firstCollectionWithField,
   getFileAccession,
 } from "../../../api/cfdb";
+import TagChip from "../../../components/TagChip";
+import {
+  type LibraryTagKey,
+  libraryTagValue,
+  resolvedLibraryTag,
+  type TagEdits,
+} from "../libraryTags";
 
 // Most files one add to a workspace may hold, in Browse and Explore alike:
 // enough for a study, few enough to review and keep a workspace usable.
 export const MAX_ADD_FILES = 100;
+
+// The files picked to add, by ID. The records come along so the selection
+// can be tagged and added without asking cfdb for them again.
+export type SelectedFiles = Map<string, CfdbFile>;
 
 /**
  * The header checkbox acts on the rows in view. With every row in view
@@ -22,23 +33,24 @@ export const MAX_ADD_FILES = 100;
  * ticks them up to the limit, keeping earlier picks (including ones hidden
  * by a filter). `leftOut` counts rows in view that didn't fit.
  */
-export function toggleAllInView(
-  selected: Set<string>,
-  inView: string[],
+export function toggleAllInView<T>(
+  selected: Map<string, T>,
+  inView: [string, T][],
   max = MAX_ADD_FILES,
-): { next: Set<string>; leftOut: number } {
-  const next = new Set(selected);
-  const allTicked = inView.length > 0 && inView.every((id) => selected.has(id));
+): { next: Map<string, T>; leftOut: number } {
+  const next = new Map(selected);
+  const allTicked =
+    inView.length > 0 && inView.every(([id]) => selected.has(id));
   if (allTicked || selected.size >= max) {
-    for (const id of inView) next.delete(id);
+    for (const [id] of inView) next.delete(id);
     // At the limit with none in view ticked, say why nothing was added.
-    const noneTicked = !inView.some((id) => selected.has(id));
+    const noneTicked = !inView.some(([id]) => selected.has(id));
     return { next, leftOut: noneTicked ? inView.length : 0 };
   }
   let leftOut = 0;
-  for (const id of inView) {
+  for (const [id, item] of inView) {
     if (next.has(id)) continue;
-    if (next.size < max) next.add(id);
+    if (next.size < max) next.set(id, item);
     else leftOut += 1;
   }
   return { next, leftOut };
@@ -81,12 +93,39 @@ export function FileTableHead({
         <TableCell>Dataset Name</TableCell>
         <TableCell>Type</TableCell>
         <TableCell>Assay Type</TableCell>
+        <TableCell>Biosample</TableCell>
+        <TableCell>Output</TableCell>
         <TableCell>Assay Target</TableCell>
         <TableCell>Assembly</TableCell>
         <TableCell>Collections</TableCell>
         <TableCell sx={{ minWidth: 300 }}>Description</TableCell>
       </TableRow>
     </TableHead>
+  );
+}
+
+// The columns that can become tags, in the header's order.
+const TAG_COLUMNS: LibraryTagKey[] = ["assay", "biosample", "output", "target"];
+
+// A chip when the value becomes a tag (the row is ticked and the key applied),
+// plain text when it doesn't.
+function TagCell({
+  file,
+  tagKey,
+  edits,
+  selected,
+}: {
+  file: CfdbFile;
+  tagKey: LibraryTagKey;
+  edits: TagEdits;
+  selected: boolean;
+}) {
+  const tag = selected && resolvedLibraryTag(file, tagKey, edits);
+  if (tag) return <TagChip tag={tag} size="small" />;
+  return (
+    <Typography sx={{ fontSize: 14, color: "#4E5A63" }}>
+      {libraryTagValue(file, tagKey) ?? "—"}
+    </Typography>
   );
 }
 
@@ -103,17 +142,19 @@ export const DatasetRow = memo(function DatasetRow({
   onToggleExpanded,
   measureRef,
   dataIndex,
+  tagEdits,
 }: {
   file: CfdbFile;
   selected: boolean;
   disabled: boolean;
   expanded: boolean;
-  onToggle: (id: string) => void;
+  onToggle: (file: CfdbFile) => void;
   onToggleExpanded: (id: string) => void;
   measureRef: (el: HTMLElement | null) => void;
   dataIndex: number;
+  // Which columns become tags; a stable object, so rows stay memoized.
+  tagEdits: TagEdits;
 }) {
-  const assayTarget = firstCollectionWithField(file, "experimentTarget");
   const description = firstCollectionWithField(file, "description");
   const collections = file.collections ?? [];
 
@@ -140,7 +181,7 @@ export const DatasetRow = memo(function DatasetRow({
           size="small"
           checked={selected}
           disabled={disabled}
-          onChange={() => onToggle(file.localId)}
+          onChange={() => onToggle(file)}
         />
       </TableCell>
       <TableCell>
@@ -203,12 +244,16 @@ export const DatasetRow = memo(function DatasetRow({
           {file.fileFormat?.name ?? "—"}
         </Typography>
       </TableCell>
-      <TableCell>
-        <Typography sx={CELL_TEXT_SX}>{file.assayType?.name ?? "—"}</Typography>
-      </TableCell>
-      <TableCell>
-        <Typography sx={CELL_TEXT_SX}>{assayTarget ?? "—"}</Typography>
-      </TableCell>
+      {TAG_COLUMNS.map((key) => (
+        <TableCell key={key}>
+          <TagCell
+            file={file}
+            tagKey={key}
+            edits={tagEdits}
+            selected={selected}
+          />
+        </TableCell>
+      ))}
       <TableCell>
         <Typography sx={CELL_TEXT_SX}>{file.genomeAssembly ?? "—"}</Typography>
       </TableCell>

@@ -42,6 +42,8 @@ export default function DatasetTagsSelect({
           value={selectedValues}
           onChange={handleChange}
           disabled={values.length === 0}
+          // Tag values can be long; cap the menu and end them in "…".
+          MenuProps={{ slotProps: { paper: { sx: { maxWidth: 400 } } } }}
           IconComponent={(props) => <CaretDown size={16} {...props} />}
           input={
             <InputBase
@@ -96,6 +98,14 @@ export default function DatasetTagsSelect({
                 checked={Boolean(v?.uuid && selectedValues.includes(v?.uuid))}
               />
               <ListItemText
+                title={v?.key ? `${v.key}: ${v.tag}` : v?.tag}
+                sx={{
+                  minWidth: 0,
+                  "& .MuiListItemText-primary": {
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  },
+                }}
                 primary={
                   <>
                     <Typography

@@ -960,6 +960,8 @@ export interface components {
         GoslingDatasetSimple: {
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -995,6 +997,8 @@ export interface components {
             ][] | null;
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1029,6 +1033,8 @@ export interface components {
             cfdb_id?: string | null;
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1058,6 +1064,8 @@ export interface components {
         GoslingDesignerCSV: {
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1106,6 +1114,8 @@ export interface components {
             ][] | null;
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1135,6 +1145,8 @@ export interface components {
         GoslingDesignerMultiVec: {
             /** Assembly */
             assembly: string;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1163,6 +1175,13 @@ export interface components {
             /** Row Names */
             row_names: string[];
         };
+        /** TagIn */
+        TagIn: {
+            /** Tag */
+            tag: string;
+            /** Key */
+            key: string;
+        };
         /**
          * VitessceDataset
          * @description Vitessce-native dataset variants. Vitessce configs reference these
@@ -1178,6 +1197,8 @@ export interface components {
             file_type: "anndata.h5ad" | "anndata.zarr" | "anndata.zarr.zip" | "featureLabels.csv" | "image.ome-tiff" | "image.ome-zarr" | "image.ome-zarr.zip" | "obsEmbedding.csv" | "obsFeatureMatrix.csv" | "obsLabels.csv" | "obsLocations.csv" | "obsPoints.csv" | "obsSegmentations.json" | "obsSegmentations.ome-zarr" | "obsSegmentations.ome-zarr.zip" | "obsSets.csv" | "obsSets.json" | "obsSpots.csv" | "sampleSets.csv" | "spatialdata.zarr" | "spatialdata.zarr.zip";
             /** Data Type */
             data_type?: ("image" | "obsFeatureMatrix" | "obsEmbedding" | "obsSets" | "obsLocations" | "obsSpots" | "obsPoints" | "obsSegmentations" | "obsLabels" | "featureLabels" | "sampleSets") | null;
+            /** Tags */
+            tags?: components["schemas"]["TagIn"][] | null;
             /**
              * Name
              * @description Human-readable name shown in the UI.
@@ -1422,13 +1443,6 @@ export interface components {
              * @description For CSV: field separator character (e.g. ',' or '\t').
              */
             separator?: string | null;
-        };
-        /** TagIn */
-        TagIn: {
-            /** Tag */
-            tag: string;
-            /** Key */
-            key: string;
         };
         /** TagsIn */
         TagsIn: {

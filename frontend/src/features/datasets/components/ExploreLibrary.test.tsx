@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type CfdbFile, fetchCfdbFilesByLocalIds } from "@/api/cfdb";
 import { YacSignInRequired } from "@/features/profile/api/useYacAccess";
 import type { DccType } from "../../../../cfdb-types";
+import { EMPTY_TAG_EDITS } from "../libraryTags";
+import type { SelectedFiles } from "./CfdbFileTable";
 import ExploreLibrary, {
   ExploreFileTable,
   exploreSummary,
@@ -42,6 +44,7 @@ const bigwig = {
   localId: "f-bigwig",
   filename: "a.bigwig",
   fileFormat: { id: "format:3006", name: "BigWig" },
+  assayType: { id: "assay", name: "Hi-C" },
   dcc,
 } as unknown as CfdbFile;
 // FASTQ has no Gosling file type, so it's listed but can't be selected.
@@ -76,24 +79,44 @@ describe("exploreSummary", () => {
   });
 });
 
-function Table({ fileIds }: { fileIds: string[] }) {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+// The last selection the table made, to check what it kept.
+let lastSelected: SelectedFiles = new Map();
+function Table({
+  fileIds,
+  initial = new Map(),
+}: {
+  fileIds: string[];
+  initial?: SelectedFiles;
+}) {
+  const [selected, setSelected] = useState<SelectedFiles>(initial);
+  const [edits, setEdits] = useState(EMPTY_TAG_EDITS);
+  lastSelected = selected;
   return (
     <ExploreFileTable
+      dccId="dcc"
       fileIds={fileIds}
-      selectedIds={selectedIds}
-      setSelectedIds={setSelectedIds}
+      selected={selected}
+      setSelected={setSelected}
+      tagging={{
+        edits,
+        onChange: setEdits,
+        workspaceTags: [],
+        onFilesChange: vi.fn(),
+      }}
     />
   );
 }
 
-function renderTable(fileIds = ["f-bigwig", "f-fastq"]) {
+function renderTable(
+  fileIds = ["f-bigwig", "f-fastq"],
+  initial?: SelectedFiles,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <Table fileIds={fileIds} />
+      <Table fileIds={fileIds} initial={initial} />
     </QueryClientProvider>,
   );
 }
@@ -120,6 +143,22 @@ describe("ExploreFileTable", () => {
     expect(await rowFor("b.fastq")).toBeDisabled();
     fireEvent.click(bigwigBox);
     expect(bigwigBox).toBeChecked();
+  });
+
+  it("shows the selection's tags, as chips while they're applied", async () => {
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, fastq]));
+    renderTable();
+
+    const isChip = (el: HTMLElement) => !!el.closest(".MuiChip-root");
+    expect(isChip(await screen.findByText("Hi-C"))).toBe(false);
+    expect(screen.queryByText(/Tags for the/)).not.toBeInTheDocument();
+
+    fireEvent.click(await rowFor("a.bigwig"));
+    expect(screen.getByText(/Tags for the 1 selected dataset/)).toBeVisible();
+    expect(isChip(screen.getByText("Hi-C"))).toBe(true);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Apply assay" }));
+    expect(isChip(screen.getByText("Hi-C"))).toBe(false);
   });
 
   it("selects all only the files CVH can visualize", async () => {
@@ -189,6 +228,40 @@ describe("ExploreFileTable", () => {
     expect(screen.queryByText("b.fastq")).not.toBeInTheDocument();
   });
 
+  it("lists this library's file, not another's with the same ID", async () => {
+    const otherLibrary = {
+      ...bigwig,
+      filename: "other.bigwig",
+      dcc: { id: "other", dccName: "Other", dccAbbreviation: "OTHER" },
+    } as CfdbFile;
+    // cfdb returns the other library's file last.
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, otherLibrary]));
+    renderTable(["f-bigwig"]);
+
+    expect(await screen.findByText("a.bigwig")).toBeInTheDocument();
+    expect(screen.queryByText("other.bigwig")).not.toBeInTheDocument();
+  });
+
+  it("keeps selected files' records when selecting all", async () => {
+    const bigwig2 = { ...bigwig, localId: "f-bigwig-2", filename: "c.bigwig" };
+    // Already selected; its record may hold fields fetched for tags.
+    const kept = { ...bigwig };
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, bigwig2, fastq]));
+    renderTable(
+      ["f-bigwig", "f-bigwig-2", "f-fastq"],
+      new Map([["f-bigwig", kept]]),
+    );
+    await rowFor("c.bigwig");
+
+    // The header checkbox, not the tag strip's above the table.
+    fireEvent.click(
+      within(screen.getByRole("table")).getAllByRole("checkbox")[0],
+    );
+
+    expect([...lastSelected.keys()].sort()).toEqual(["f-bigwig", "f-bigwig-2"]);
+    expect(lastSelected.get("f-bigwig")).toBe(kept);
+  });
+
   it("says when matched files aren't in cfdb", async () => {
     fetchMock.mockImplementation(() => cfdbUp([bigwig]));
     renderTable(["f-bigwig", "f-gone"]);
@@ -227,8 +300,14 @@ describe("ExploreLibrary", () => {
         selectingIds={null}
         onFileIdsChange={vi.fn()}
         onConversationChange={vi.fn()}
-        selectedIds={new Set()}
-        setSelectedIds={vi.fn()}
+        selected={new Map()}
+        setSelected={vi.fn()}
+        tagging={{
+          edits: EMPTY_TAG_EDITS,
+          onChange: vi.fn(),
+          workspaceTags: [],
+          onFilesChange: vi.fn(),
+        }}
       />,
     );
 

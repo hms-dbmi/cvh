@@ -47,11 +47,13 @@ async function fetchGraphQL(
   variables?: Record<string, unknown>,
   // Throw on any GraphQL error, even alongside partial data.
   strict = false,
+  signal?: AbortSignal,
 ) {
   const res = await fetch(`${CFDB_API_URL}/metadata`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
+    signal,
   });
 
   if (!res.ok) {
@@ -140,74 +142,63 @@ export function useCfdbDccs() {
   });
 }
 
-const DCC_FILES_QUERY_NEW = `query DccFiles($input: [FileMetadataInput!], $page: Int, $pageSize: Int) {
+// The file fields every file listing asks for. Fetching extra library fields
+// for tags appends to them (GraphQL merges a field selected twice, such as a
+// second `collections { … }`).
+const FILE_FIELDS = `localId
+filename
+accessionId
+accessUrl
+persistentId
+genomeAssembly
+outputType
+fileFormat {
+  id
+  name
+}
+assayType {
+  id
+  name
+}
+collections {
+  localId
+  accessionId
+  name
+  abbreviation
+  description
+  experimentTarget
+  experimentType
+  lab
+  anatomy {
+    name
+  }
+  biosamples {
+    anatomy {
+      name
+    }
+  }
+  persistentId
+}
+dcc {
+  id
+  dccName
+  dccAbbreviation
+}`;
+
+// Only the FileList shape: every cfdb CVH talks to (dev and prod) serves it,
+// and the tag fields asked for don't exist on cfdbs older than that.
+function dccFilesQuery(fields: string) {
+  return `query DccFiles($input: [FileMetadataInput!], $page: Int, $pageSize: Int) {
   files(input: $input, page: $page, pageSize: $pageSize) {
     totalCount
     items {
-      localId
-      filename
-      accessionId
-      accessUrl
-      persistentId
-      genomeAssembly
-      fileFormat {
-        id
-        name
-      }
-      assayType {
-        id
-        name
-      }
-      collections {
-        localId
-        accessionId
-        name
-        abbreviation
-        description
-        experimentTarget
-        persistentId
-      }
-      dcc {
-        id
-        dccName
-        dccAbbreviation
-      }
+${fields}
     }
   }
 }`;
+}
 
-const DCC_FILES_QUERY_OLD = `query DccFiles($input: [FileMetadataInput!], $page: Int, $pageSize: Int) {
-  files(input: $input, page: $page, pageSize: $pageSize) {
-    localId
-    filename
-    accessionId
-    accessUrl
-    persistentId
-    genomeAssembly
-    fileFormat {
-      id
-      name
-    }
-    assayType {
-      id
-      name
-    }
-    collections {
-      localId
-      accessionId
-      name
-      abbreviation
-      description
-      experimentTarget
-      persistentId
-    }
-    dcc {
-      id
-      dccName
-      dccAbbreviation
-    }
-  }
-}`;
+const DCC_FILES_QUERY = dccFilesQuery(FILE_FIELDS);
 
 // cfdb caps `pageSize` at 500 (returns a schema error otherwise) and
 // exposes `page` (0-indexed) for pagination. Some DCCs are much larger
@@ -216,6 +207,8 @@ const DCC_FILES_QUERY_OLD = `query DccFiles($input: [FileMetadataInput!], $page:
 // asking for a single mega-page.
 const DCC_FILES_PAGE_SIZE = 500;
 
+type CfdbSubject = { taxonomy?: { name: string } | null };
+
 export type CfdbCollection = {
   localId: string;
   accessionId?: string | null;
@@ -223,6 +216,18 @@ export type CfdbCollection = {
   abbreviation?: string | null;
   description?: string | null;
   experimentTarget?: string | null;
+  experimentType?: string | null;
+  lab?: string | null;
+  anatomy?: { name: string }[] | null;
+  biosamples?:
+    | {
+        anatomy?: { name: string } | null;
+        subjects?: CfdbSubject[] | null;
+      }[]
+    | null;
+  // Fetched on demand, for tags.
+  analyteClass?: string | null;
+  subjects?: CfdbSubject[] | null;
   // Resolvable URL to the collection's landing page on the DCC (e.g.
   // `https://www.encodeproject.org/experiments/ENCSR066LZB/`).
   persistentId?: string | null;
@@ -238,10 +243,22 @@ export type CfdbFile = {
   // Populated by cfdb across all DCCs we've observed.
   persistentId?: string | null;
   genomeAssembly?: string | null;
+  // What the file holds, e.g. "plus strand signal of all reads".
+  outputType?: string | null;
   fileFormat?: { id: string; name: string } | null;
   assayType?: { id: string; name: string } | null;
   collections?: CfdbCollection[] | null;
   dcc: { id: string; dccName: string; dccAbbreviation: string };
+  // Fetched on demand, for tags.
+  dataType?: { name: string } | null;
+  outputTypeDetail?: string | null;
+  biologicalReplicates?: string | null;
+  assayInfo?: string | null;
+  condition?: string | null;
+  genomeAnnotation?: string | null;
+  // Not from cfdb: the tag fields fetched into this record so far, so a file
+  // selected later is known to still need them.
+  fetchedFields?: string[];
 };
 
 /**
@@ -488,10 +505,8 @@ function buildFileInput(
 
 export type CfdbDccFilesPage = {
   items: CfdbFile[];
-  // Only populated when the deployed cfdb speaks the new FileList shape
-  // (see `DCC_FILES_QUERY_NEW`). Older cfdb returns `files: [items]`
-  // directly, with no way to know the total up front — in that case we
-  // rely on a short final page to stop paging.
+  // From the FileList wrapper. Without it (a bare list), a short final page
+  // stops the paging.
   totalCount: number | null;
 };
 
@@ -506,26 +521,14 @@ async function fetchDccFilesPage(
     pageSize: DCC_FILES_PAGE_SIZE,
   };
   try {
-    const data = await fetchGraphQL(DCC_FILES_QUERY_NEW, variables);
-    const files = (data as { files?: unknown } | null | undefined)?.files;
-    if (files && !Array.isArray(files)) {
-      const wrapper = files as {
-        items?: CfdbFile[];
-        totalCount?: number | null;
-      };
-      return {
-        items: wrapper.items ?? [],
-        totalCount:
-          typeof wrapper.totalCount === "number" ? wrapper.totalCount : null,
-      };
-    }
-    // Fall through: cfdb accepted the query but returned the old shape.
-  } catch {
-    // Fall through to the OLD query variant on schema mismatch.
-  }
-  try {
-    const data = await fetchGraphQL(DCC_FILES_QUERY_OLD, variables);
-    return { items: readFilesItems<CfdbFile>(data), totalCount: null };
+    const data = await fetchGraphQL(DCC_FILES_QUERY, variables);
+    const totalCount = (
+      data as { files?: { totalCount?: unknown } } | null | undefined
+    )?.files?.totalCount;
+    return {
+      items: readFilesItems<CfdbFile>(data),
+      totalCount: typeof totalCount === "number" ? totalCount : null,
+    };
   } catch {
     // Some DCCs have malformed data that causes server-side validation errors.
     return { items: [], totalCount: null };
@@ -534,12 +537,20 @@ async function fetchDccFilesPage(
 
 /**
  * Fetch CFDB files by `localId`, throwing if cfdb can't be reached so the
- * caller can say so. Adding to a workspace uses it because a selection can
- * include files outside the rows loaded so far; Explore lists its matches.
+ * caller can say so. Explore lists the files its chat matched with it, and
+ * tags fetch more fields for the selected files with `extraFields`.
  */
 export async function fetchCfdbFilesByLocalIds(
   localIds: string[],
+  {
+    extraFields = "",
+    signal,
+    // Accept files that came back with errors on some fields (those fields
+    // are null), rather than failing every file.
+    partial = false,
+  }: { extraFields?: string; signal?: AbortSignal; partial?: boolean } = {},
 ): Promise<CfdbFile[]> {
+  const query = dccFilesQuery(`${FILE_FIELDS}\n${extraFields}`);
   // cfdb returns at most one page per request, so ask a page of IDs at a time.
   const batches: string[][] = [];
   for (let i = 0; i < localIds.length; i += DCC_FILES_PAGE_SIZE) {
@@ -547,13 +558,14 @@ export async function fetchCfdbFilesByLocalIds(
   }
   const pages = await Promise.all(
     batches.map((ids) =>
-      fetchFilesWithFallback<CfdbFile>(
-        DCC_FILES_QUERY_NEW,
-        DCC_FILES_QUERY_OLD,
+      fetchGraphQL(
+        query,
         { input: [{ localId: ids }], pageSize: DCC_FILES_PAGE_SIZE },
-        // A partial answer would look like files missing from the library.
-        true,
-      ),
+        // Otherwise a partial answer would look like files missing from the
+        // library.
+        !partial,
+        signal,
+      ).then((data) => readFilesItems<CfdbFile>(data)),
     ),
   );
   return pages.flat();
@@ -583,10 +595,11 @@ async function fetchCfdbFileLookup(
     { dcc: [dccFilter], collections: [{ accessionId: [trimmed] }] },
   ];
   try {
-    return await fetchFilesWithFallback<CfdbFile>(
-      DCC_FILES_QUERY_NEW,
-      DCC_FILES_QUERY_OLD,
-      { input, pageSize: DCC_FILES_PAGE_SIZE },
+    return readFilesItems<CfdbFile>(
+      await fetchGraphQL(DCC_FILES_QUERY, {
+        input,
+        pageSize: DCC_FILES_PAGE_SIZE,
+      }),
     );
   } catch {
     return [];

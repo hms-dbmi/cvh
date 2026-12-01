@@ -465,6 +465,10 @@ export const handlers = [
   // that fans out into multiple queries, so we discriminate on the
   // `query` string to pick the right canned response.
   http.post(`${cfdbApiUrl}/metadata`, async ({ request }) => {
+    // A test sets this on the page to make cfdb unreachable.
+    if ((globalThis as { __e2eCfdbDown?: boolean }).__e2eCfdbDown) {
+      return HttpResponse.error();
+    }
     const body = (await request.clone().json()) as {
       query: string;
       variables?: Record<string, unknown>;
@@ -485,7 +489,23 @@ const cfdbBigwigFile = {
   filename: "e2e-track.bigwig",
   accessUrl: "https://upstream.example.com/track.bw",
   genomeAssembly: "hg38",
+  outputType: "contact matrix",
   fileFormat: { id: "format:3006", name: "BigWig" },
+  assayType: { id: "e2e-assay", name: "Hi-C" },
+  collections: [
+    {
+      localId: "e2e-collection-1",
+      name: "E2E collection",
+      experimentTarget: null,
+      experimentType: "in situ Hi-C",
+      lab: "E2E Lab",
+      anatomy: [{ name: "liver" }],
+      biosamples: [],
+      // Only asked for when species is picked from Add Tag; the mock
+      // answers every files query the same way.
+      subjects: [{ taxonomy: { name: "Homo sapiens" } }],
+    },
+  ],
   dcc: cfdbDcc,
 };
 

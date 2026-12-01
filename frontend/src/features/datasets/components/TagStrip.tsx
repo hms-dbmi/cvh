@@ -1,0 +1,492 @@
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import Divider from "@mui/material/Divider";
+import ListSubheader from "@mui/material/ListSubheader";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { CaretDown, CaretRight, Plus, Tag } from "@phosphor-icons/react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { CfdbFile } from "../../../api/cfdb";
+import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
+import plural from "../../../utils/plural";
+import {
+  appliedKeys,
+  type CustomTag,
+  distinctTagCount,
+  fetchLibraryFields,
+  LIBRARY_FIELDS,
+  type LibraryTagKey,
+  needsFields,
+  normalizeKey,
+  pickableFields,
+  pickedFields,
+  repeatedKeys,
+  resolvedLibraryTag,
+  resolveLibraryKey,
+  type TagEdits,
+  valueCounts,
+  valueEditFor,
+} from "../libraryTags";
+import { CustomTagEditor, LibraryTagEditor } from "./TagEditors";
+
+// What the strip needs from the library dialog, which keeps the edits so
+// they survive switching tabs and reach the add.
+export type Tagging = {
+  edits: TagEdits;
+  onChange: (edits: TagEdits) => void;
+  // The workspace's tags, to offer values it already uses.
+  workspaceTags: { key?: string | null; tag: string }[];
+  // Puts records fetched with more library fields back into the selection.
+  onFilesChange: (files: CfdbFile[]) => void;
+};
+
+/**
+ * Fetches the picked on-demand fields that are on for selected files that
+ * don't have them yet: all of them right after a pick, and files selected
+ * later, while earlier requests carry on. Files a request failed for aren't
+ * asked for again until the picked fields change (e.g. unticking one, which
+ * also cancels what's running, then ticking it again). Returns the fields
+ * still loading.
+ */
+function useLibraryFieldFetch(files: CfdbFile[], tagging: Tagging) {
+  const { toastError } = useSnackbarActions();
+  const [running, setRunning] = useState(0);
+  const latest = useRef(tagging);
+  latest.current = tagging;
+  // What's being fetched: for which fields, which files, the requests to
+  // cancel if the fields change, and the files that failed for these fields.
+  const inflight = useRef({
+    fields: "",
+    ids: new Set<string>(),
+    controllers: new Set<AbortController>(),
+    failed: new Set<string>(),
+  });
+  const picked = pickedFields(tagging.edits);
+  const fields = picked.join("|");
+  const missing = files.filter((file) => needsFields(file, picked));
+  const sameFields = inflight.current.fields === fields;
+  // Leaving out running and failed files keeps the request key from coming
+  // back to a failed one, which would retry it in a loop.
+  const toFetch = missing.filter(
+    (file) =>
+      !(
+        sameFields &&
+        (inflight.current.ids.has(file.localId) ||
+          inflight.current.failed.has(file.localId))
+      ),
+  );
+  // One request per set of fields and files, so a re-render doesn't refetch.
+  const request =
+    picked.length && toFetch.length
+      ? `${fields}:${toFetch.map((file) => file.localId).join(",")}`
+      : "";
+
+  // Other fields than the running requests ask for: cancel them.
+  useEffect(() => {
+    if (inflight.current.fields === fields) return;
+    for (const controller of inflight.current.controllers) controller.abort();
+    inflight.current = {
+      fields,
+      ids: new Set(),
+      controllers: new Set(),
+      failed: new Set(),
+    };
+    setRunning(0);
+  }, [fields]);
+
+  useEffect(
+    () => () => {
+      for (const controller of inflight.current.controllers) controller.abort();
+    },
+    [],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `request` stands for `picked` and `toFetch`.
+  useEffect(() => {
+    const now = inflight.current;
+    const batch = toFetch.filter((file) => !now.ids.has(file.localId));
+    if (!request || batch.length === 0) return;
+    const controller = new AbortController();
+    now.controllers.add(controller);
+    for (const file of batch) now.ids.add(file.localId);
+    setRunning((n) => n + 1);
+    fetchLibraryFields(batch, picked, controller.signal)
+      .then((fetched) => {
+        if (!controller.signal.aborted) latest.current.onFilesChange(fetched);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        for (const file of batch) now.failed.add(file.localId);
+        const { edits, onChange } = latest.current;
+        // A pick nothing loaded for, and that the user hasn't renamed or
+        // changed, is dropped so it can be picked again from the menu. The
+        // rest stay; ticking one off and on again retries it.
+        const dropped = picked.filter((key) => {
+          const edit = edits.library[key];
+          return (
+            !files.some((file) => file.fetchedFields?.includes(key)) &&
+            edit?.key === key &&
+            Object.keys(edit.values).length === 0
+          );
+        });
+        if (dropped.length > 0) {
+          const library = { ...edits.library };
+          for (const key of dropped) delete library[key];
+          onChange({ ...edits, library });
+        }
+        // Name only the fields some file was still missing.
+        const failed = picked.filter((key) =>
+          batch.some((file) => !file.fetchedFields?.includes(key)),
+        );
+        const names = failed.join(", ");
+        toastError(
+          failed.every((key) => dropped.includes(key))
+            ? `Couldn’t load ${names} from the library. Try again.`
+            : `Couldn’t load ${names} for every selected file. Untick ${failed.length === 1 ? "it" : "them"} and tick again to retry.`,
+        );
+      })
+      .finally(() => {
+        if (controller.signal.aborted) return;
+        now.controllers.delete(controller);
+        for (const file of batch) now.ids.delete(file.localId);
+        setRunning((n) => n - 1);
+      });
+  }, [request]);
+
+  return running > 0
+    ? picked.filter((key) =>
+        missing.some((file) => !file.fetchedFields?.includes(key)),
+      )
+    : [];
+}
+
+type Editing =
+  | { kind: "library"; key: LibraryTagKey }
+  | { kind: "custom"; index: number }
+  | { kind: "new" };
+
+/**
+ * The tags the selected files will be added with: one entry per key, ticked
+ * to apply it, clicked to rename it or change its values.
+ */
+export default function TagStrip({
+  files,
+  tagging,
+  newTag = { key: "", tag: "" },
+}: {
+  files: CfdbFile[];
+  tagging: Tagging;
+  // What Add Tag starts with, e.g. a name for an Explore selection.
+  newTag?: { key: string; tag: string };
+}) {
+  const { edits, onChange, workspaceTags } = tagging;
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const menuId = useId();
+  const buttonId = useId();
+  const loading = useLibraryFieldFetch(files, tagging);
+  if (files.length === 0) return null;
+
+  // Every listed key the files have a value for, even one whose values are
+  // all left out, so it can be turned back on; on-demand fields once picked,
+  // even if a record fetched for another reason already has their values.
+  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, fields }) =>
+    (fields ? edits.library[key] : valueCounts(files, key).size > 0)
+      ? [
+          {
+            key,
+            count: distinctTagCount(files, key, edits),
+            edit: resolveLibraryKey(edits, key),
+          },
+        ]
+      : [],
+  );
+  const repeated = repeatedKeys(files, edits);
+
+  const setLibrary = (
+    key: LibraryTagKey,
+    edit: TagEdits["library"][LibraryTagKey],
+  ) => onChange({ ...edits, library: { ...edits.library, [key]: edit } });
+  const setCustom = (custom: CustomTag[]) => onChange({ ...edits, custom });
+
+  // On-demand fields not picked yet, for the Add Tag menu.
+  const pickable = pickableFields(files, edits);
+  const closeMenu = () => setMenuAnchor(null);
+
+  // The library key the files are already tagged with under this title.
+  const libraryKeyFor = (title: string) =>
+    LIBRARY_FIELDS.find(
+      ({ key }) =>
+        normalizeKey(resolveLibraryKey(edits, key).key) ===
+          normalizeKey(title) &&
+        files.some((file) => resolvedLibraryTag(file, key, edits)),
+    )?.key;
+
+  let editor: React.ReactNode = null;
+  if (editing?.kind === "library") {
+    const libraryKey = editing.key;
+    const edit = resolveLibraryKey(edits, libraryKey);
+    const rows = [...valueCounts(files, libraryKey)].map(([source, count]) => ({
+      source,
+      count,
+      on: valueEditFor(edit, source)?.on ?? true,
+      tag: valueEditFor(edit, source)?.tag ?? source,
+    }));
+    editor = (
+      <LibraryTagEditor
+        key={`library-${libraryKey}`}
+        libraryKey={libraryKey}
+        initial={{ key: edit.key, on: edit.on, rows }}
+        fileCount={files.length}
+        appliedKeys={appliedKeys(files, edits, libraryKey)}
+        onCancel={() => setEditing(null)}
+        onReset={() => {
+          // Back to the library's title and values, still on or off as now.
+          setLibrary(libraryKey, { key: libraryKey, on: edit.on, values: {} });
+          setEditing(null);
+        }}
+        onDone={(result) => {
+          setLibrary(libraryKey, {
+            key: result.key,
+            on: result.on,
+            // Kept per library value, so values seen later keep their names.
+            values: {
+              ...edit.values,
+              ...Object.fromEntries(
+                result.rows.map((row) => [
+                  row.source,
+                  { on: row.on, tag: row.tag.trim() },
+                ]),
+              ),
+            },
+          });
+          setEditing(null);
+        }}
+      />
+    );
+  } else if (editing) {
+    const index = editing.kind === "custom" ? editing.index : -1;
+    const existing = edits.custom[index];
+    editor = (
+      <CustomTagEditor
+        key={`custom-${index}`}
+        initial={existing ?? newTag}
+        isNew={!existing}
+        fileCount={files.length}
+        appliedKeys={appliedKeys(files, edits, index)}
+        workspaceTags={workspaceTags}
+        libraryKeyFor={libraryKeyFor}
+        onEditLibraryKey={(key) => setEditing({ kind: "library", key })}
+        onCancel={() => setEditing(null)}
+        onRemove={
+          existing
+            ? () => {
+                setCustom(edits.custom.filter((_, i) => i !== index));
+                setEditing(null);
+              }
+            : undefined
+        }
+        onDone={(tag) => {
+          setCustom(
+            existing
+              ? edits.custom.map((c, i) => (i === index ? { ...c, ...tag } : c))
+              : [...edits.custom, { ...tag, on: true }],
+          );
+          setEditing(null);
+        }}
+      />
+    );
+  }
+
+  return (
+    <Stack
+      spacing={1}
+      sx={{
+        border: "1px solid #CAD5DA",
+        borderRadius: "8px",
+        bgcolor: "#F5F7FA",
+        px: 2,
+        py: 1.5,
+      }}
+    >
+      <Stack direction="row" spacing={1} alignItems="center">
+        <Tag size={18} color="#4E5A63" aria-hidden />
+        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+          Tags for the {plural(files.length, "selected dataset")}
+        </Typography>
+        <Typography sx={{ fontSize: 13, color: "#4E5A63" }}>
+          Tick a tag to add it. Click one to rename it or change its values.
+        </Typography>
+      </Stack>
+      <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
+        {libraryKeys.map(({ key, count, edit }) => (
+          <KeyEntry
+            key={key}
+            name={edit.key}
+            detail={loading.includes(key) ? "loading…" : plural(count, "value")}
+            disabled={loading.includes(key)}
+            on={edit.on}
+            onToggle={() => setLibrary(key, { ...edit, on: !edit.on })}
+            onOpen={() => setEditing({ kind: "library", key })}
+          />
+        ))}
+        {edits.custom.map((custom, index) => (
+          <KeyEntry
+            // Custom tags have no id; their place in the list is stable.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            key={index}
+            name={custom.key}
+            detail={custom.tag}
+            on={custom.on}
+            onToggle={() =>
+              setCustom(
+                edits.custom.map((c, i) =>
+                  i === index ? { ...c, on: !c.on } : c,
+                ),
+              )
+            }
+            onOpen={() => setEditing({ kind: "custom", index })}
+          />
+        ))}
+        <Button
+          size="small"
+          startIcon={<Plus size={14} />}
+          endIcon={<CaretDown size={12} />}
+          id={buttonId}
+          aria-haspopup="menu"
+          aria-controls={menuAnchor ? menuId : undefined}
+          aria-expanded={menuAnchor !== null}
+          onClick={(e) => setMenuAnchor(e.currentTarget)}
+          sx={{
+            border: "1px dashed",
+            borderRadius: "16px",
+            px: 1.5,
+            textTransform: "none",
+          }}
+        >
+          Add Tag
+        </Button>
+        <Menu
+          id={menuId}
+          anchorEl={menuAnchor}
+          open={menuAnchor !== null}
+          onClose={closeMenu}
+          MenuListProps={{ "aria-labelledby": buttonId }}
+        >
+          {pickable.length > 0 && (
+            // A heading for the items below, not an item itself.
+            <ListSubheader role="presentation" sx={{ lineHeight: "32px" }}>
+              From the library
+            </ListSubheader>
+          )}
+          {pickable.map((field) => (
+            <MenuItem
+              key={field.key}
+              onClick={() => {
+                // Fetched for the selected files once picked.
+                setLibrary(field.key, { key: field.key, on: true, values: {} });
+                closeMenu();
+              }}
+            >
+              {field.key}
+            </MenuItem>
+          ))}
+          {pickable.length > 0 && <Divider />}
+          <MenuItem
+            onClick={() => {
+              setEditing({ kind: "new" });
+              closeMenu();
+            }}
+          >
+            Your own tag…
+          </MenuItem>
+        </Menu>
+      </Stack>
+      {repeated.length > 0 && (
+        <Alert severity="warning" sx={{ py: 0 }}>
+          Each dataset would get two tags titled{" "}
+          {repeated.map((key, i) => (
+            <span key={key}>
+              {i > 0 && ", "}
+              <b>{key}</b>
+            </span>
+          ))}
+          . Rename or untick one.
+        </Alert>
+      )}
+      {editor}
+    </Stack>
+  );
+}
+
+function KeyEntry({
+  name,
+  detail,
+  disabled = false,
+  on,
+  onToggle,
+  onOpen,
+}: {
+  name: string;
+  detail: string;
+  disabled?: boolean;
+  on: boolean;
+  onToggle: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <Stack
+      direction="row"
+      sx={{
+        display: "inline-flex",
+        alignItems: "center",
+        borderRadius: "16px",
+        bgcolor: "white",
+        pr: 0.5,
+        border: "1px solid",
+        borderColor: on ? "primary.main" : "#CAD5DA",
+      }}
+    >
+      <Checkbox
+        size="small"
+        checked={on}
+        // Enabled while loading: unticking is how to cancel.
+        onChange={onToggle}
+        sx={{ p: 0.5, ml: 0.5 }}
+        slotProps={{ input: { "aria-label": `Apply ${name}` } }}
+      />
+      <Button
+        size="small"
+        disabled={disabled}
+        onClick={onOpen}
+        endIcon={<CaretRight size={12} />}
+        title={`${name} · ${detail}`}
+        sx={{
+          textTransform: "none",
+          color: on ? "text.primary" : "text.secondary",
+          px: 1,
+          minWidth: 0,
+          maxWidth: 320,
+        }}
+      >
+        <b>{name}</b>{" "}
+        <Typography
+          component="span"
+          sx={{
+            fontSize: 13,
+            color: "#4E5A63",
+            ml: 0.5,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          · {detail}
+        </Typography>
+      </Button>
+    </Stack>
+  );
+}

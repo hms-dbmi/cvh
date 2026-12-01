@@ -54,7 +54,10 @@ router = Router(tags=["Datasets"])
 def create_dataset(request, dataset: DatasetIn):
     dataset_dict = dataset.dict()
     workspace_uuid = dataset_dict.get("workspace_uuid")
-    fields = _dataset_fields(dataset_dict["dataset"], dataset_dict["tool"])
+    fields, tags = _dataset_fields(dataset_dict["dataset"], dataset_dict["tool"])
+    # Tags belong to a workspace; say so rather than drop them.
+    if tags and not workspace_uuid:
+        raise HttpError(422, "Tags need a workspace_uuid.")
 
     if workspace_uuid:
         try:
@@ -63,7 +66,10 @@ def create_dataset(request, dataset: DatasetIn):
             )
         except Project.DoesNotExist:
             raise Http404("Failed to create dataset.") from None
-        return 201, Dataset.objects.create(**fields, project_key=project)
+        with transaction.atomic():
+            created = Dataset.objects.create(**fields, project_key=project)
+            created.tags.set(get_or_create_tags(_unique_tags(tags), project=project))
+        return 201, created
     return 201, Dataset.objects.create(**fields, user_key=request.auth)
 
 
@@ -104,20 +110,34 @@ def create_datasets(request, payload: DatasetsBulkIn):
         if locked is None:  # deleted since the access check
             raise Http404("Failed to add datasets.")
         existing = Dataset.objects.filter(
-            Q(source_url__in=[row["source_url"] for row in rows])
-            | Q(cfdb_id__in=[row["cfdb_id"] for row in rows if row.get("cfdb_id")]),
+            Q(source_url__in=[fields["source_url"] for fields, _ in rows])
+            | Q(
+                cfdb_id__in=[
+                    fields["cfdb_id"] for fields, _ in rows if fields.get("cfdb_id")
+                ]
+            ),
             project_key=project,
             tool=payload_dict["tool"],
         ).values("source_url", "cfdb_dcc", "cfdb_id")
         seen = {key for row in existing for key in _file_keys(row)}
-        for fields in rows:
+        new = []
+        for fields, tags in rows:
             keys = _file_keys(fields)
             if keys & seen:
                 continue
             seen |= keys
+            new.append((fields, tags))
+        # Each tag once for the whole add: a library selection repeats the same
+        # few across every file.
+        tag_rows = get_or_create_tags(
+            _unique_tags(tag for _, tags in new for tag in tags), project=project
+        )
+        by_pair = {(tag.key, tag.tag): tag for tag in tag_rows}
+        for fields, tags in new:
             # One at a time: Dataset.save() sets the processing status, which
             # bulk_create would skip.
-            Dataset.objects.create(**fields, project_key=project)
+            dataset = Dataset.objects.create(**fields, project_key=project)
+            dataset.tags.set([by_pair[(t["key"], t["tag"])] for t in tags])
             created += 1
     return 201, {"created": created, "skipped": len(rows) - created}
 
@@ -131,9 +151,16 @@ def _file_keys(fields: dict) -> set:
     return keys
 
 
-def _dataset_fields(dataset: dict, tool: str) -> dict:
+def _unique_tags(tags) -> list[dict]:
+    """Each (key, tag) pair once, in first-seen order."""
+    return list({(t["key"], t["tag"]): t for t in tags}.values())
+
+
+def _dataset_fields(dataset: dict, tool: str) -> tuple[dict, list[dict]]:
     """The model fields for one incoming dataset, shared by single and bulk
-    create."""
+    create, and its tags, which are attached after it's saved."""
+    dataset = dict(dataset)
+    tags = dataset.pop("tags", None) or []
     fields = _apply_cfdb_source(dataset)
     # `tool` lives at the request's top level (not inside the file-type
     # discriminated union) because a file type like BAM can belong to
@@ -146,7 +173,7 @@ def _dataset_fields(dataset: dict, tool: str) -> dict:
     # downstream reader.
     if fields.get("data_type") is None:
         fields["data_type"] = ""
-    return fields
+    return fields, tags
 
 
 def _apply_cfdb_source(fields: dict) -> dict:

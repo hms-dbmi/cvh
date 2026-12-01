@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { gotoWorkspace, readRequests } from "./_helpers";
 
 const PROJECT_ID = "00000000-0000-0000-0000-000000000010";
@@ -28,32 +28,159 @@ test("adding a bigwig from the data library posts it to /api/datasets/bulk with 
   await expect(bigwigRow.getByRole("checkbox")).toBeEnabled();
   await bigwigRow.getByRole("checkbox").check();
 
-  // The visible pill reads "+ Add to  [E2E Test Project]" but the
-  // workspace-name half is a sibling Box, not part of the button.
-  // The button's accessible name is just "Add to". A separate
-  // workspace-picker click is only needed when the user wants to
-  // change the target workspace — the current workspace is
-  // pre-selected via the URL.
-  await dialog.getByRole("button", { name: "Add to" }).click();
+  // Files go to the workspace the library was opened from.
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
 
-  // One bulk request for the whole selection.
-  await expect.poll(() => readRequests(page)).toContainEqual({
-    method: "POST",
-    path: "/api/datasets/bulk",
-    body: {
-      workspace_uuid: PROJECT_ID,
-      tool: "gosling",
-      datasets: [
-        {
-          name: "e2e-track.bigwig",
-          source_url: EXPECTED_SOURCE_URL,
-          data_type: "bigwig",
-          assembly: "hg38",
-          file_type: "bigwig",
-        },
-      ],
-    },
+  // One bulk request for the whole selection, tagged from the file's cfdb
+  // record (it has no assay target, so no target tag).
+  await expect
+    .poll(() => readRequests(page))
+    .toContainEqual({
+      method: "POST",
+      path: "/api/datasets/bulk",
+      body: {
+        workspace_uuid: PROJECT_ID,
+        tool: "gosling",
+        datasets: [
+          {
+            name: "e2e-track.bigwig",
+            source_url: EXPECTED_SOURCE_URL,
+            data_type: "bigwig",
+            assembly: "hg38",
+            tags: [
+              { key: "assay", tag: "Hi-C" },
+              { key: "biosample", tag: "liver" },
+              { key: "output", tag: "contact matrix" },
+            ],
+            file_type: "bigwig",
+          },
+        ],
+      },
+    });
+});
+
+// Opens the 4DN library and ticks the bigwig, so the tag strip shows.
+async function selectBigwig(page: Page) {
+  await gotoWorkspace(page, PROJECT_ID);
+  await page.getByRole("button", { name: "Browse Library" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("4D NUCLEOME DATA COORDINATION").click();
+  await dialog
+    .getByRole("row")
+    .filter({ hasText: "e2e-track.bigwig" })
+    .getByRole("checkbox")
+    .check();
+  await expect(
+    dialog.getByText("Tags for the 1 selected dataset"),
+  ).toBeVisible();
+  return dialog;
+}
+
+// The tags the bulk add sent for its one file, once it's been sent.
+async function sentTags(page: Page) {
+  const add = (await readRequests(page)).find(
+    (r) => r.method === "POST" && r.path === "/api/datasets/bulk",
+  );
+  const body = add?.body as { datasets: { tags: unknown[] }[] } | undefined;
+  return body?.datasets[0].tags;
+}
+
+test("a tag unticked in the tag strip isn't added", async ({ page }) => {
+  const dialog = await selectBigwig(page);
+
+  await dialog.getByRole("checkbox", { name: "Apply assay" }).uncheck();
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  await expect
+    .poll(() => sentTags(page))
+    .toEqual([
+      { key: "biosample", tag: "liver" },
+      { key: "output", tag: "contact matrix" },
+    ]);
+});
+
+test("a tag added in the tag strip goes on every selected file", async ({
+  page,
+}) => {
+  const dialog = await selectBigwig(page);
+
+  await dialog.getByRole("button", { name: "Add Tag" }).click();
+  await page.getByRole("menuitem", { name: "Your own tag…" }).click();
+  // The library dialog is aria-hidden while the editor is open.
+  const editor = page.getByRole("dialog", { name: "Add Tag" });
+  await editor.getByLabel("Title").fill("set");
+  await editor.getByLabel("Value").fill("my cohort");
+  await editor.getByRole("button", { name: "Add Tag" }).click();
+  await expect(editor).toBeHidden();
+
+  await expect(
+    dialog.getByRole("checkbox", { name: "Apply set" }),
+  ).toBeChecked();
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  await expect
+    .poll(() => sentTags(page))
+    .toContainEqual({ key: "set", tag: "my cohort" });
+});
+
+test("a field picked from the library is fetched and added as a tag", async ({
+  page,
+}) => {
+  const dialog = await selectBigwig(page);
+
+  await dialog.getByRole("button", { name: "Add Tag" }).click();
+  // The library dialog is aria-hidden while the menu is open.
+  const menu = page.getByRole("menu");
+  // 4DN doesn't fill in analyte class, so it isn't offered.
+  await expect(
+    menu.getByRole("menuitem", { name: "analyte class" }),
+  ).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "species" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /^species · 1 value/ }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  await expect
+    .poll(() => sentTags(page))
+    .toContainEqual({ key: "species", tag: "Homo sapiens" });
+});
+
+test("adding waits for a picked field, and stops if it can't load", async ({
+  page,
+}) => {
+  const dialog = await selectBigwig(page);
+  await dialog.getByRole("button", { name: "Add Tag" }).click();
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: "species" })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: /^species · 1 value/ }),
+  ).toBeVisible();
+
+  // cfdb goes away, then another file is ticked: its species can't load.
+  await page.evaluate(() => {
+    (globalThis as { __e2eCfdbDown?: boolean }).__e2eCfdbDown = true;
   });
+  await dialog
+    .getByRole("row")
+    .filter({ hasText: "e2e-alignments.bam" })
+    .getByRole("checkbox")
+    .check();
+  await expect(
+    page.getByText(/Couldn’t load species for every selected file/),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Add to E2E Test Project" }).click();
+
+  // The add tries again, can't, and adds nothing rather than lose the tag.
+  await expect(
+    page.getByText("Couldn’t load the selected files’ tags. Try again."),
+  ).toBeVisible();
+  expect(
+    (await readRequests(page)).some((r) => r.path === "/api/datasets/bulk"),
+  ).toBe(false);
 });
 
 test("Explore asks for AI access before showing the chat", async ({ page }) => {

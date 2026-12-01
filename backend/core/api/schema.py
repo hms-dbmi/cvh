@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from django.contrib.auth.models import User
 from ninja import ModelSchema, Schema
-from pydantic import UUID4, EmailStr, Field, model_validator
+from pydantic import UUID4, EmailStr, Field, StringConstraints, model_validator
 
 from .models import Dataset, Project, ProjectMember, Tag, VisualizationConf
 
@@ -114,12 +114,27 @@ class WorkspaceOutWithMembersCount(WorkspaceOut):
     workspace_members_count: int
 
 
+class TagIn(TypedDict):
+    # Trimmed, so " ChIP-seq" is the same tag as "ChIP-seq" and a blank one is
+    # refused; then the model's column lengths, so a long tag is a validation
+    # error rather than a database one.
+    tag: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+    ]
+    key: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+    ]
+
+
 class GoslingDataCommon(ModelSchema):
     # cfdb emits assembly values Gosling doesn't recognize directly
     # (GRCh38, GRCm38, dm6, ce11, T2T-CHM13, …). Store them raw so we
     # don't lose information; the frontend's `toGoslingAssembly` helper
     # translates at the rendering seam (alias or inline ChromSizes).
     assembly: str = Field(max_length=50)
+    # Attached on create, e.g. a library file's assay and biosample. None
+    # rather than [] so generated clients treat it as optional.
+    tags: list[TagIn] | None = None
 
     class Meta:
         model = Dataset
@@ -296,6 +311,7 @@ class VitessceDataset(ModelSchema):
         ]
         | None
     ) = None
+    tags: list[TagIn] | None = None
 
     class Meta:
         model = Dataset
@@ -390,11 +406,6 @@ class DatasetOut(ModelSchema):
             "processing_error",
             *shared_output_fields,
         ]
-
-
-class TagIn(TypedDict):
-    tag: str
-    key: str
 
 
 class TagsIn(Schema):
