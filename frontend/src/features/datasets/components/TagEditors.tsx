@@ -70,14 +70,16 @@ export function LibraryTagEditor({
   const clash = on && appliedKeys.has(normalizeKey(key));
 
   return (
-    <Dialog open onClose={onCancel} fullWidth maxWidth="sm">
+    // Wide enough for values like "plus strand signal of unique reads".
+    <Dialog open onClose={onCancel} fullWidth maxWidth="md">
       <DialogTitle>Edit Tag</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
             Applies to the {plural(fileCount, "selected dataset")}.
           </Typography>
-          <Stack direction="row" spacing={2} alignItems="center">
+          {/* Tops aligned: the title's helper text sits below it. */}
+          <Stack direction="row" spacing={2} alignItems="flex-start">
             <TextField
               label="Title"
               size="small"
@@ -96,7 +98,7 @@ export function LibraryTagEditor({
                 />
               }
               label="Apply this tag"
-              sx={{ ml: "auto", mb: 2.5 }}
+              sx={{ ml: "auto", mr: 0 }}
             />
           </Stack>
           {clash && (
@@ -114,9 +116,12 @@ export function LibraryTagEditor({
             <TableHead>
               <TableRow>
                 <TableCell padding="checkbox" />
-                <TableCell>Tag Value</TableCell>
+                {/* The input gets the room; the library value can wrap. */}
+                <TableCell sx={{ width: "50%" }}>Tag Value</TableCell>
                 <TableCell>Library Value</TableCell>
-                <TableCell align="right">Datasets</TableCell>
+                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                  Datasets
+                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
