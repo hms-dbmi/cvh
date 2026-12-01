@@ -276,7 +276,6 @@ function KeyEntry({
         size="small"
         onClick={onOpen}
         endIcon={<CaretRight size={12} />}
-        aria-label={`Edit ${name} tag`}
         title={`${name} · ${detail}`}
         sx={{
           textTransform: "none",
@@ -286,13 +285,13 @@ function KeyEntry({
           maxWidth: 320,
         }}
       >
-        <b>{name}</b>
+        <b>{name}</b>{" "}
         <Typography
           component="span"
           sx={{
             fontSize: 13,
             color: "#4E5A63",
-            ml: 0.75,
+            ml: 0.5,
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",

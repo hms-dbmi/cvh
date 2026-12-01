@@ -35,8 +35,10 @@ function Strip() {
 }
 
 const sent = () => files.map((f) => fileTags(f, latest));
-const openKey = (name: string) =>
-  userEvent.click(screen.getByRole("button", { name: `Edit ${name} tag` }));
+const openKey = (name: string) => userEvent.click(keyButton(name));
+// A tag in the strip, named by what it shows ("biosample · 2 values").
+const keyButton = (name: string) =>
+  screen.getByRole("button", { name: new RegExp(`^${name} ·`) });
 const editor = () => screen.getByRole("dialog");
 
 describe("TagStrip", () => {
@@ -57,9 +59,7 @@ describe("TagStrip", () => {
     );
 
     expect(sent()[0].some((t) => t.key === "biosample")).toBe(false);
-    expect(
-      screen.getByRole("button", { name: "Edit biosample tag" }),
-    ).toHaveTextContent("0 values");
+    expect(keyButton("biosample")).toHaveTextContent("0 values");
 
     await openKey("biosample");
     await userEvent.click(
@@ -102,9 +102,7 @@ describe("TagStrip", () => {
       within(editor()).getByRole("button", { name: "Done" }),
     );
 
-    expect(
-      screen.getByRole("button", { name: "Edit biosample tag" }),
-    ).toHaveTextContent("1 value");
+    expect(keyButton("biosample")).toHaveTextContent("1 value");
     expect(sent()[1]).toContainEqual({ key: "biosample", tag: "IMR-90" });
   });
 
