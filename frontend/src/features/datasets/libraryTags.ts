@@ -108,6 +108,19 @@ export function resolveLibraryKey(
   return edits.library[key] ?? { key, on: !!defaultOn, values: {} };
 }
 
+/**
+ * The user's change to one library value, if any. Values come from cfdb, so
+ * one could be "constructor"; only the edit's own entries count.
+ */
+export const valueEditFor = (
+  edit: LibraryKeyEdit,
+  value: string,
+): TagValueEdit | undefined =>
+  // biome-ignore lint/suspicious/noPrototypeBuiltins: Object.hasOwn is ES2022; the app's lib is ES2020.
+  Object.prototype.hasOwnProperty.call(edit.values, value)
+    ? edit.values[value]
+    : undefined;
+
 // The tag a file's value becomes, whether or not its key is applied.
 function valueTag(
   file: CfdbFile,
@@ -116,7 +129,7 @@ function valueTag(
 ): string | null {
   const value = libraryTagValue(file, key);
   if (!value) return null;
-  const valueEdit = edit.values[value];
+  const valueEdit = valueEditFor(edit, value);
   if (valueEdit?.on === false) return null;
   return valueEdit?.tag.trim() || value;
 }

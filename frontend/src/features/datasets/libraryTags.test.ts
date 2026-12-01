@@ -152,6 +152,14 @@ const imr90 = (assay: string) =>
     collections: [collection({ anatomy: [{ name: "IMR-90" }] })],
   });
 
+describe("cfdb values that name Object members", () => {
+  it("treats a value like constructor as any other", () => {
+    const f = file({ assayType: { id: "a", name: "constructor" } });
+    expect(fileTags(f)).toEqual([{ key: "assay", tag: "constructor" }]);
+    expect(distinctTagCount([f], "assay", EMPTY_TAG_EDITS)).toBe(1);
+  });
+});
+
 describe("counts", () => {
   const files = [imr90("ChIP-seq"), imr90("Bru-seq"), imr90("ChIP-seq")];
 

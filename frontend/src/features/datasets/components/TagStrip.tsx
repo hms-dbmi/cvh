@@ -19,6 +19,7 @@ import {
   resolveLibraryKey,
   type TagEdits,
   valueCounts,
+  valueEditFor,
 } from "../libraryTags";
 import { CustomTagEditor, LibraryTagEditor } from "./TagEditors";
 
@@ -90,8 +91,8 @@ export default function TagStrip({
     const rows = [...valueCounts(files, libraryKey)].map(([source, count]) => ({
       source,
       count,
-      on: edit.values[source]?.on ?? true,
-      tag: edit.values[source]?.tag ?? source,
+      on: valueEditFor(edit, source)?.on ?? true,
+      tag: valueEditFor(edit, source)?.tag ?? source,
     }));
     editor = (
       <LibraryTagEditor
