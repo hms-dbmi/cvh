@@ -8,8 +8,11 @@ Categories: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Se
 
 ## [Unreleased]
 
+### Added
+- `create_dataset` can tag the new dataset: pass `tags=[{"key": "assay", "tag": "ChIP-seq"}]`. Needs a CVH backend that accepts tags on create; older ones ignore them.
+
 ### Changed
-- The CVH API now checks tag lengths: `set_dataset_tags` and `set_visualization_tags` get `422 Unprocessable Entity` for a tag with an empty key or value, a key over 50 characters, or a value over 255. Before, an empty key was accepted and an over-long value failed with a server error.
+- The CVH API now checks tags: `set_dataset_tags` and `set_visualization_tags` get `422 Unprocessable Entity` for a tag whose key or value is empty or only spaces, a key over 50 characters, or a value over 255. Keys and values are trimmed. Before, an empty key was accepted and an over-long value failed with a server error.
 
 ## [0.4.1] - 2026-10-09
 
