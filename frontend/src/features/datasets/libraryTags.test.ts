@@ -50,9 +50,17 @@ describe("libraryTagValue", () => {
     expect(libraryTagValue(f, "biosample")).toBe("lung");
   });
 
-  it("trims values and cuts them to 50 characters", () => {
-    const f = file({ outputType: `  ${"x".repeat(60)}  ` });
-    expect(libraryTagValue(f, "output")).toBe("x".repeat(50));
+  it("keeps long values whole, trimmed", () => {
+    const name =
+      "activated CD4-positive, CD25-positive, alpha-beta regulatory T cell";
+    const f = file({ outputType: `  ${name}  ` });
+    expect(libraryTagValue(f, "output")).toBe(name);
+  });
+
+  it("cuts values over 255 characters without a trailing space", () => {
+    // The cut lands just after a space.
+    const f = file({ outputType: `${"x".repeat(254)} yz` });
+    expect(libraryTagValue(f, "output")).toBe("x".repeat(254));
   });
 
   it("returns null for a missing or blank value", () => {
