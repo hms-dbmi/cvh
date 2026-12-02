@@ -304,8 +304,9 @@ function ProjectSettings({ projectId }: { projectId: string }) {
       buttonProps={{
         color: "inherit",
         sx: {
-          backgroundColor: "black",
+          backgroundColor: "primary.main",
           color: "#fff",
+          "&:hover": { backgroundColor: "primary.dark" },
           borderRadius: "8px",
           padding: "12px 16px",
         },

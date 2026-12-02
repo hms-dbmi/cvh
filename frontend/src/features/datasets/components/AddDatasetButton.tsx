@@ -466,8 +466,6 @@ function DatasetSelectionButton({
     ? {
         variant: "contained",
         sx: {
-          color: "#ffffff",
-          backgroundColor: "#000000",
           ...sharedSxProps,
         },
       }

@@ -99,7 +99,6 @@ function StartProcessingDialog({
           sx={{
             padding: "10px 16px",
             borderRadius: "8px",
-            backgroundColor: "#000",
           }}
         >
           Process Data Source
