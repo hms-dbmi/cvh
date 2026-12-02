@@ -83,7 +83,7 @@ function StartProcessingDialog({
           </Box>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 3 }}>
+      <DialogActions sx={{ pb: 3 }}>
         <Button
           variant="outlined"
           onClick={onClose}

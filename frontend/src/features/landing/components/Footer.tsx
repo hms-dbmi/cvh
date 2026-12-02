@@ -32,8 +32,6 @@ interface FooterCategory {
 
 const ICON_SIZE = 20;
 const ICON_COLOR = "#4E5A63";
-/** `primary/dark` in the design; not yet a palette token. */
-const BUTTON_BG = "#3A4247";
 
 const LOGO_SRC: Record<EntryLogo, string> = {
   // The official Invertocat mark, from GitHub's own Primer octicons.
@@ -196,13 +194,13 @@ function Footer() {
               <Button
                 onClick={() => loginWithRedirect()}
                 sx={{
-                  bgcolor: BUTTON_BG,
+                  bgcolor: "primary.dark",
                   color: "common.white",
                   borderRadius: "10px",
                   px: "22px",
                   py: "16px",
                   textTransform: "none",
-                  "&:hover": { bgcolor: BUTTON_BG, opacity: 0.9 },
+                  "&:hover": { bgcolor: "primary.dark", opacity: 0.9 },
                 }}
               >
                 Get Started

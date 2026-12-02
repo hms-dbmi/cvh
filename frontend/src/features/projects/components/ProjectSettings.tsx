@@ -302,14 +302,9 @@ function ProjectSettings({ projectId }: { projectId: string }) {
         title: "Workspace Sharing",
       }}
       buttonProps={{
-        color: "inherit",
-        sx: {
-          backgroundColor: "primary.main",
-          color: "#fff",
-          "&:hover": { backgroundColor: "primary.dark" },
-          borderRadius: "8px",
-          padding: "12px 16px",
-        },
+        variant: "contained",
+        disableElevation: true,
+        sx: { borderRadius: "8px", padding: "12px 16px" },
       }}
       isForm={false}
     >

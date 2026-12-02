@@ -52,7 +52,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { libraryTheme } from "@/theme";
+import theme, { libraryTheme } from "@/theme";
 import type { DccType } from "../../../../cfdb-types";
 import {
   buildCfdbFileSourceUrl,
@@ -351,14 +351,7 @@ function FilterDropdown({
             <Button
               onClick={handleApply}
               variant="contained"
-              sx={{
-                textTransform: "none",
-                fontSize: 14,
-                fontWeight: 500,
-                borderRadius: "8px",
-                letterSpacing: "0.28px",
-                px: 3,
-              }}
+              sx={{ borderRadius: "8px", px: 3 }}
             >
               Apply
             </Button>
@@ -970,10 +963,6 @@ function AddToWorkspaceButton({
       variant="contained"
       disableElevation
       sx={{
-        textTransform: "none",
-        fontSize: 14,
-        fontWeight: 500,
-        letterSpacing: "0.28px",
         borderRadius: "8px",
         px: 2,
         py: 1.25,
@@ -1263,10 +1252,8 @@ export default function BrowseLibraryButton({
           : // Closes the dialog like other dialogs' Done, so it stays black.
             {
               sx: {
-                padding: "12px 16px",
-                borderRadius: "8px",
-                bgcolor: "common.black",
-                "&:hover": { bgcolor: "#3A4247" },
+                bgcolor: theme.palette.primary.main,
+                "&:hover": { bgcolor: theme.palette.primary.dark },
               },
             }
       }

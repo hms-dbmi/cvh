@@ -426,14 +426,12 @@ const tooltips: Record<string, string> = {
     "OME-Zarr packaged as a single Zip file — convenient when you can't serve a directory but still want OME-Zarr's chunked layout.",
   "anndata.zarr":
     "AnnData in Zarr — the standard single-cell expression matrix format with observations, variables, and derived embeddings.",
-  "anndata.zarr.zip":
-    "AnnData Zarr packaged as a single Zip file.",
+  "anndata.zarr.zip": "AnnData Zarr packaged as a single Zip file.",
   "anndata.h5ad":
     "AnnData in HDF5 — the h5ad flavor of AnnData; a single-file alternative to the Zarr variants.",
   "spatialdata.zarr":
     "SpatialData in Zarr — coordinated tables, shapes, and images for spatial multi-omics.",
-  "spatialdata.zarr.zip":
-    "SpatialData Zarr packaged as a single Zip file.",
+  "spatialdata.zarr.zip": "SpatialData Zarr packaged as a single Zip file.",
 };
 
 const TooltipIcon = forwardRef<SVGSVGElement, IconProps>(
@@ -462,17 +460,10 @@ function DatasetSelectionButton({
     padding: 2,
   };
 
-  const buttonProps: Partial<ButtonProps> = isSelected
-    ? {
-        variant: "contained",
-        sx: {
-          ...sharedSxProps,
-        },
-      }
-    : {
-        variant: "outlined",
-        sx: sharedSxProps,
-      };
+  const buttonProps: Partial<ButtonProps> = {
+    variant: isSelected ? "contained" : "outlined",
+    sx: sharedSxProps,
+  };
 
   return (
     <Button
@@ -1099,17 +1090,18 @@ export default function AddDatasetButton({
 }) {
   const [open, setOpen] = useState(false);
 
-  const { handleSubmit, control, watch, reset, resetField, formState } = useForm({
-    defaultValues: {
-      name: "",
-      description: "",
-      source_url: "",
-      data_type: "",
-      assembly: "hg38",
-    },
-    mode: "onChange",
-    resolver: zodResolver(schema),
-  });
+  const { handleSubmit, control, watch, reset, resetField, formState } =
+    useForm({
+      defaultValues: {
+        name: "",
+        description: "",
+        source_url: "",
+        data_type: "",
+        assembly: "hg38",
+      },
+      mode: "onChange",
+      resolver: zodResolver(schema),
+    });
   const { mutate } = useCreateDataset();
 
   const fileType = watch("file_type");
