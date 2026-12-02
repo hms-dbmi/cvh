@@ -21,24 +21,11 @@ const theme = createTheme({
   palette: {
     primary: {
       main: "#000000", // Black - primary action
-      dark: "#3A4247", // primary/dark in the design: hover, borders
       contrastText: "#FFFFFF", // White text on black
     },
     secondary: {
       main: "#FFFFFF", // White buttons / secondary surfaces
-      contrastText: "#212121",
-    },
-    info: {
-      main: "#3054A6", // CVH blue - links, info alerts, the library dialog
-      dark: "#213C7A",
-    },
-    success: {
-      main: "#27AE60", // Published / processed
-      contrastText: "#FFFFFF",
-    },
-    warning: {
-      main: "#E0A030",
-      light: "#FFF4E0",
+      contrastText: "#000000",
     },
     grey: {
       50: "#F5F7FA", // App background (soft neutral)
@@ -55,73 +42,8 @@ const theme = createTheme({
       paper: "#FFFFFF", // Cards, modals, tables
     },
     text: {
-      primary: "#212121",
+      primary: "#000000",
       secondary: "#4E5A63",
-      disabled: "#8A9EA8", // Gray05
-    },
-  },
-
-  components: {
-    MuiOutlinedInput: {
-      styleOverrides: {
-        root: { borderRadius: 6 },
-      },
-    },
-    MuiDialog: {
-      styleOverrides: {
-        paper: ({ theme }) => ({
-          borderRadius: 12,
-          border: `1px solid ${theme.palette.divider}`,
-          boxShadow: "0 12px 40px rgba(33, 33, 33, 0.18)",
-        }),
-        paperFullScreen: { borderRadius: 0, border: 0, boxShadow: "none" },
-      },
-    },
-    MuiDialogActions: {
-      styleOverrides: {
-        root: ({ theme }) => ({
-          borderTop: `1px solid ${theme.palette.divider}`,
-          padding: "16px 24px",
-        }),
-      },
-    },
-    MuiTableHead: {
-      styleOverrides: {
-        root: ({ theme }) => ({
-          backgroundColor: theme.palette.grey[100],
-          "& th": { fontWeight: 600 },
-        }),
-      },
-    },
-    MuiTableRow: {
-      styleOverrides: {
-        root: { "&.Mui-selected": { backgroundColor: "#F5F8FD" } },
-      },
-    },
-    MuiChip: {
-      // Only uncoloured chips; a coloured one keeps its colour.
-      variants: [
-        {
-          props: { variant: "filled", color: "default" },
-          style: ({ theme }) => ({ backgroundColor: theme.palette.grey[100] }),
-        },
-      ],
-    },
-    MuiAlert: {
-      styleOverrides: {
-        standardWarning: ({ theme }) => ({
-          backgroundColor: theme.palette.warning.light,
-          border: `1px solid ${theme.palette.warning.main}`,
-          color: "#663C00",
-        }),
-        // MUI picks dark text for success.main, so the filled toast gets a
-        // darker green that white text reads on (5.4:1).
-        filledSuccess: { backgroundColor: "#1B7A40", color: "#FFFFFF" },
-        standardInfo: {
-          backgroundColor: "#E9EFFB",
-          border: "1px solid #B8C5E3",
-        },
-      },
     },
   },
 
@@ -239,11 +161,67 @@ const theme = createTheme({
   },
 });
 
-// The Browse Library dialog, its tag strip and tag editors use the CVH blue
-// for actions and selection; the rest of the app keeps black.
+/**
+ * The Browse Library dialog's look, from the library mockups: CVH blue for
+ * actions and selection, and the mockups' surfaces. Only that dialog uses
+ * it (through DialogButton's `dialogTheme`), so the rest of the app is as is.
+ */
 export const libraryTheme = createTheme(theme, {
   palette: {
-    primary: theme.palette.info,
+    primary: { main: "#3054A6", dark: "#213C7A" },
+    text: { primary: "#212121" },
+  },
+  components: {
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { borderRadius: 6 },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 12,
+          border: `1px solid ${theme.palette.divider}`,
+          boxShadow: "0 12px 40px rgba(33, 33, 33, 0.18)",
+        },
+        paperFullScreen: { borderRadius: 0, border: 0, boxShadow: "none" },
+      },
+    },
+    MuiDialogActions: {
+      styleOverrides: {
+        root: {
+          borderTop: `1px solid ${theme.palette.divider}`,
+          padding: "16px 24px",
+        },
+      },
+    },
+    MuiTableHead: {
+      styleOverrides: {
+        root: {
+          backgroundColor: theme.palette.grey[100],
+          "& th": { fontWeight: 600 },
+        },
+      },
+    },
+    MuiTableRow: {
+      styleOverrides: {
+        root: { "&.Mui-selected": { backgroundColor: "#F5F8FD" } },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: {
+        standardWarning: {
+          backgroundColor: "#FFF4E0",
+          border: "1px solid #E0A030",
+          color: "#663C00",
+          "& .MuiAlert-icon": { color: "#E0A030" },
+        },
+        standardInfo: {
+          backgroundColor: "#E9EFFB",
+          border: "1px solid #B8C5E3",
+        },
+      },
+    },
   },
 });
 

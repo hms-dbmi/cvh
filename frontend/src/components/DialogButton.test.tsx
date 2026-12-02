@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import type { ButtonProps } from "@mui/material/Button";
 import { type Theme, ThemeProvider } from "@mui/material/styles";
 import { render, screen } from "@testing-library/react";
@@ -54,24 +53,9 @@ describe("DialogButton", () => {
   });
 
   it("adds a caller's Done style to the shared one", () => {
-    renderDialog({ closeButtonProps: { sx: { bgcolor: "info.main" } } });
+    renderDialog({ closeButtonProps: { sx: { bgcolor: "#3054A6" } } });
     const done = screen.getByRole("button", { name: "Done" });
     expect(background(done)).toBe(BLUE);
     expect(getComputedStyle(done).padding).toBe("12px 16px");
-  });
-});
-
-describe("theme", () => {
-  it("puts white text on a success toast", () => {
-    render(
-      <ThemeProvider theme={theme}>
-        <Alert variant="filled" severity="success">
-          Saved
-        </Alert>
-      </ThemeProvider>,
-    );
-    expect(getComputedStyle(screen.getByRole("alert")).color).toBe(
-      "rgb(255, 255, 255)",
-    );
   });
 });

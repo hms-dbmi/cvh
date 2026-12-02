@@ -284,8 +284,8 @@ export function BottomBar({
             onClick={handlePublishClick}
             startIcon={<GlobeSimple size={24} />}
             sx={{
-              bgcolor: published ? "success.main" : "transparent",
-              color: published ? "white" : "text.secondary",
+              bgcolor: published ? "#27AE60" : "transparent",
+              color: published ? "white" : "#4E5A63",
               textTransform: "none",
               fontWeight: 500,
               fontSize: 14,
@@ -294,7 +294,7 @@ export function BottomBar({
               py: 1,
               borderRadius: 2,
               "&:hover": {
-                bgcolor: published ? "success.main" : "rgba(0,0,0,0.04)",
+                bgcolor: published ? "#27AE60" : "rgba(0,0,0,0.04)",
               },
             }}
           >

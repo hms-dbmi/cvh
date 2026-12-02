@@ -249,19 +249,17 @@ function FilterDropdown({
         disabled={disabled}
         endIcon={<CaretDown size={14} />}
         sx={{
-          bgcolor: hasSelection ? "primary.main" : "#F5F7FA",
-          color: hasSelection ? "white" : "text.primary",
+          bgcolor: hasSelection ? "primary.main" : "grey.50",
+          color: hasSelection ? "primary.contrastText" : "text.primary",
           border: "1px solid #C8CCCE",
           borderRadius: "4px",
           px: 1,
           py: 0.5,
           fontSize: 12,
-          fontWeight: 500,
-          textTransform: "none",
           letterSpacing: "0.1px",
           minWidth: 0,
           "&:hover": {
-            bgcolor: hasSelection ? "primary.dark" : "#EFF3F5",
+            bgcolor: hasSelection ? "primary.dark" : "grey.100",
           },
         }}
       >
@@ -336,16 +334,7 @@ function FilterDropdown({
             justifyContent="center"
             sx={{ pt: 0.5 }}
           >
-            <Button
-              onClick={handleClear}
-              sx={{
-                textTransform: "none",
-                fontSize: 14,
-                fontWeight: 500,
-                color: "black",
-                letterSpacing: "0.28px",
-              }}
-            >
+            <Button onClick={handleClear} sx={{ color: "black" }}>
               Clear All
             </Button>
             <Button

@@ -83,7 +83,7 @@ function StartProcessingDialog({
           </Box>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ pb: 3 }}>
+      <DialogActions sx={{ px: 3, pb: 3 }}>
         <Button
           variant="outlined"
           onClick={onClose}
@@ -99,6 +99,7 @@ function StartProcessingDialog({
           sx={{
             padding: "10px 16px",
             borderRadius: "8px",
+            backgroundColor: "#000",
           }}
         >
           Process Data Source

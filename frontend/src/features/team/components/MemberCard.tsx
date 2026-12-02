@@ -5,6 +5,14 @@ import Typography from "@mui/material/Typography";
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import { memberPhotoUrl, type TeamMember } from "../team";
 
+/**
+ * Picture border. The design calls this `primary/dark`, which has no
+ * equivalent in the MUI palette yet — `grey.800` (#4E5A63) is noticeably
+ * lighter. Using the literal keeps the page faithful; worth promoting to a
+ * theme token if the colour shows up again.
+ */
+const PICTURE_BORDER = "#3A4247";
+
 /** Designed card width. The grid caps its columns to this too. */
 export const CARD_WIDTH = 250;
 
@@ -38,8 +46,7 @@ export default function MemberCard({ member }: { member: TeamMember }) {
         sx={{
           width: "100%",
           aspectRatio: "1 / 1",
-          border: "1px solid",
-          borderColor: "primary.dark",
+          border: `1px solid ${PICTURE_BORDER}`,
           overflow: "hidden",
           boxShadow: 0,
           transition: (theme) =>

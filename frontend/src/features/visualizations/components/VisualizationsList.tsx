@@ -276,15 +276,13 @@ function VisualizationListItem({
               <Chip
                 label="Public"
                 variant="outlined"
-                icon={<GlobeSimple width={20} height={20} />}
+                icon={<GlobeSimple width={20} height={20} color="#27AE60" />}
                 sx={{
                   backgroundColor: "#DEF8E9",
-                  border: "1px solid",
-                  borderColor: "success.main",
-                  color: "success.main",
-                  "& .MuiChip-icon": { color: "inherit" },
+                  border: "1px solid #27AE60",
+                  color: "#27AE60",
                   padding: "8px 12px",
-                  borderRadius: 2,
+                  borderRadius: "8px",
                   height: "38px",
                 }}
               />

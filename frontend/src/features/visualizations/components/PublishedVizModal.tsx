@@ -135,8 +135,7 @@ function PublishedVizModal({ open, onClose }: PublishedVizModalProps) {
             ))}
         </Stack>
       </DialogContent>
-      {/* Out to the paper's edges, past its padding. */}
-      <DialogActions sx={{ mx: -2, mb: -2 }}>
+      <DialogActions>
         <Button
           variant="contained"
           onClick={onClose}

@@ -45,9 +45,8 @@ function PublishedVisualizationsButton() {
         <IconButton
           aria-label="Browse your published visualizations"
           onClick={() => setOpen(true)}
-          color="success"
         >
-          <GlobeSimple size={24} weight="regular" />
+          <GlobeSimple size={24} color="#27AE60" weight="regular" />
         </IconButton>
       </Tooltip>
       <PublishedVizModal open={open} onClose={() => setOpen(false)} />

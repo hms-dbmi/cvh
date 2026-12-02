@@ -111,10 +111,8 @@ function PublishedVizCard({ visualization, maxTags }: PublishedVizCardProps) {
             <Box
               sx={{
                 backgroundColor: "#def8e9",
-                border: "2px solid",
-                borderColor: "success.main",
-                color: "success.main",
-                borderRadius: 2,
+                border: "2px solid #27AE60",
+                borderRadius: "8px",
                 boxShadow: "0px 4px 21.4px 0px rgba(39, 174, 96, 0.25)",
                 width: 44,
                 height: 44,
@@ -125,7 +123,7 @@ function PublishedVizCard({ visualization, maxTags }: PublishedVizCardProps) {
               }}
               aria-label="Public visualization"
             >
-              <GlobeSimple size={20} weight="regular" />
+              <GlobeSimple size={20} color="#27AE60" weight="regular" />
             </Box>
           </Stack>
         </Stack>

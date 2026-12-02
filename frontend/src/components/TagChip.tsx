@@ -21,6 +21,7 @@ export default function TagChip({
       size={size}
       sx={{
         maxWidth: 240,
+        bgcolor: "grey.100",
         borderRadius: "12px",
         "& .MuiChip-label": { px: 1.25 },
       }}

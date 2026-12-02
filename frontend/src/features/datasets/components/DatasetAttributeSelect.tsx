@@ -70,7 +70,7 @@ export default function DatasetAttributeSelect({
                   component={Box}
                   variant="subtitle2"
                   sx={{
-                    backgroundColor: "primary.main",
+                    backgroundColor: "black",
                     color: "white",
                     height: 20,
                     width: 20,

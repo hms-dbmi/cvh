@@ -137,9 +137,9 @@ export default function DialogButton({
         )}
         {children}
       </DialogContent>
-      {/* Out to the paper's edges, past its padding, so the rule above
-          the actions spans the dialog. */}
-      <DialogActions sx={{ mx: -2, mb: -2 }}>
+      {/* The library theme rules off the actions; out to the paper's edges,
+          past its padding, so the rule spans the dialog. */}
+      <DialogActions sx={dialogTheme ? { mx: -2, mb: -2 } : undefined}>
         {isForm ? (
           <Button
             onClick={handleClose}
