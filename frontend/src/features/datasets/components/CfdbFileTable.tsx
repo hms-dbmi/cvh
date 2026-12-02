@@ -58,12 +58,9 @@ export function toggleAllInView<T>(
 }
 
 // The columns a file list can be sorted by, reading what their cells show.
-export type SortKey =
-  | "name"
-  | "type"
-  | LibraryTagKey
-  | "assembly"
-  | "collections";
+// Tag columns sort by the library's value, not the user's edits to it, so
+// ticking a row or renaming a tag doesn't move rows.
+type SortKey = "name" | "type" | LibraryTagKey | "assembly" | "collections";
 export type Sort = { key: SortKey; dir: "asc" | "desc" };
 
 const SORT_VALUE: Record<SortKey, (file: CfdbFile) => string | null> = {

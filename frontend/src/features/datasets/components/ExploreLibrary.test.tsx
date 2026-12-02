@@ -145,7 +145,7 @@ describe("ExploreFileTable", () => {
     expect(bigwigBox).toBeChecked();
   });
 
-  it("sorts by a column, and back, from its heading", async () => {
+  it("sorts by a column ascending, then descending, from its heading", async () => {
     fetchMock.mockImplementation(() => cfdbUp([fastq, bigwig]));
     renderTable();
     await rowFor("a.bigwig");
@@ -158,6 +158,9 @@ describe("ExploreFileTable", () => {
     expect(names()).toEqual(["a.bigwig", "b.fastq"]);
     fireEvent.click(heading);
     expect(names()).toEqual(["b.fastq", "a.bigwig"]);
+    expect(
+      screen.getByRole("columnheader", { name: "Dataset Name" }),
+    ).toHaveAttribute("aria-sort", "descending");
   });
 
   it("shows the selection's tags, as chips while they're applied", async () => {
