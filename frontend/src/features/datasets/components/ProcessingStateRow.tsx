@@ -150,13 +150,13 @@ function ProcessingStateRow({
     return (
       <Chip
         size="small"
-        icon={<CheckCircle size={16} color="#27AE60" weight="fill" />}
+        icon={<CheckCircle size={16} weight="fill" />}
         label={completedLabel ? `Processed ${completedLabel}` : "Processed"}
         sx={{
           backgroundColor: "#DEF8E9",
           color: "#1B7A40",
           alignSelf: "flex-start",
-          "& .MuiChip-icon": { color: "#27AE60" },
+          "& .MuiChip-icon": { color: "success.main" },
         }}
       />
     );

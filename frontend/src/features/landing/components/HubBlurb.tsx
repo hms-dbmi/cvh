@@ -74,7 +74,7 @@ function HubBlurb() {
             href={CFDE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            sx={{ color: "#3054A6", textDecoration: "underline" }}
+            sx={{ color: "info.main", textDecoration: "underline" }}
           >
             Common Fund Data Ecosystem
           </Box>{" "}

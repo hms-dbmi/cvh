@@ -98,7 +98,7 @@ const componentsMap = {
       component="a"
       target="_blank"
       rel="noopener noreferrer"
-      sx={{ color: "#3054A6", textDecoration: "underline" }}
+      sx={{ color: "info.main", textDecoration: "underline" }}
       {...props}
     />
   ),

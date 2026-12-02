@@ -18,15 +18,15 @@ export function VitessceWarningBanner() {
         gap: 1.5,
         px: 1,
         py: 1.5,
-        borderTop: "1px solid #F2C94C",
-        borderBottom: "1px solid #F2C94C",
-        background:
-          "linear-gradient(90deg, rgba(255,255,255,0.9), rgba(255,255,255,0.9)), linear-gradient(90deg, #F2C94C, #F2C94C)",
+        borderTop: "1px solid",
+        borderBottom: "1px solid",
+        borderColor: "warning.main",
+        bgcolor: "warning.light",
         mb: 1,
       }}
     >
-      <Box sx={{ flexShrink: 0 }}>
-        <Warning size={32} color="#F2C94C" weight="fill" />
+      <Box sx={{ flexShrink: 0, color: "warning.main" }}>
+        <Warning size={32} weight="fill" />
       </Box>
       <Stack spacing={1}>
         <Typography variant="subtitle2" sx={{ fontWeight: 500 }}>
