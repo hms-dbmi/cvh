@@ -17,15 +17,32 @@ declare module "@mui/material/Typography" {
   }
 }
 
+// Borders and the pale fill behind table heads and chips.
+const GRAY01 = "#EFF3F5";
+const GRAY04 = "#CAD5DA";
+
 const theme = createTheme({
   palette: {
     primary: {
       main: "#000000", // Black - primary action
+      dark: "#3A4247", // primary/dark in the design: hover, borders
       contrastText: "#FFFFFF", // White text on black
     },
     secondary: {
       main: "#FFFFFF", // White buttons / secondary surfaces
-      contrastText: "#000000",
+      contrastText: "#212121",
+    },
+    info: {
+      main: "#3054A6", // CVH blue - links and info alerts
+      dark: "#213C7A",
+    },
+    success: {
+      main: "#27AE60", // Published / processed
+    },
+    warning: {
+      main: "#E0A030",
+      dark: "#9A5B00",
+      light: "#FFF4E0",
     },
     grey: {
       50: "#F5F7FA", // App background (soft neutral)
@@ -42,8 +59,65 @@ const theme = createTheme({
       paper: "#FFFFFF", // Cards, modals, tables
     },
     text: {
-      primary: "#000000",
+      primary: "#212121",
       secondary: "#4E5A63",
+      disabled: "#8A9EA8", // Gray05
+    },
+  },
+
+  shape: { borderRadius: 8 },
+
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        root: { fontWeight: 600 },
+      },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { borderRadius: 6 },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 12,
+          border: `1px solid ${GRAY04}`,
+          boxShadow: "0 12px 40px rgba(33, 33, 33, 0.18)",
+        },
+      },
+    },
+    MuiDialogActions: {
+      styleOverrides: {
+        root: { borderTop: `1px solid ${GRAY04}`, padding: "16px 24px" },
+      },
+    },
+    MuiTableHead: {
+      styleOverrides: {
+        root: { backgroundColor: GRAY01, "& th": { fontWeight: 600 } },
+      },
+    },
+    MuiTableRow: {
+      styleOverrides: {
+        root: { "&.Mui-selected": { backgroundColor: "#F5F8FD" } },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        filled: { backgroundColor: GRAY01 },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: {
+        standardWarning: {
+          backgroundColor: "#FFF4E0",
+          border: "1px solid #E0A030",
+        },
+        standardInfo: {
+          backgroundColor: "#E9EFFB",
+          border: "1px solid #B8C5E3",
+        },
+      },
     },
   },
 
@@ -157,6 +231,19 @@ const theme = createTheme({
       lineHeight: "20px",
       letterSpacing: "1px",
       textTransform: "uppercase",
+    },
+  },
+});
+
+// The Browse Library dialog, its tag strip and tag editors use the CVH blue
+// for actions and selection; the rest of the app keeps black.
+export const libraryTheme = createTheme(theme, {
+  palette: {
+    primary: {
+      main: "#3054A6",
+      light: "#5B78C0",
+      dark: "#213C7A",
+      contrastText: "#FFFFFF",
     },
   },
 });

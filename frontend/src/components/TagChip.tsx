@@ -19,12 +19,7 @@ export default function TagChip({
     <Chip
       title={tagKey ? `${tagKey}: ${tag}` : tag}
       size={size}
-      sx={{
-        maxWidth: 240,
-        bgcolor: "grey.100",
-        borderRadius: "12px",
-        "& .MuiChip-label": { px: 1.25 },
-      }}
+      sx={{ maxWidth: 240, "& .MuiChip-label": { px: 1.25 } }}
       label={
         <>
           {tagKey && (

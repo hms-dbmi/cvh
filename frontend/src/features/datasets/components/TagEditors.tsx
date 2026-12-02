@@ -33,14 +33,6 @@ export type ValueRow = {
   count: number;
 };
 
-// The mockup's spacing: a rule above the actions, and room around them.
-const ACTIONS_SX = {
-  borderTop: "1px solid",
-  borderColor: "grey.300",
-  px: 3,
-  py: 2,
-} as const;
-
 const KEY_LIMIT = { htmlInput: { maxLength: MAX_KEY_LENGTH } };
 const VALUE_LIMIT = { htmlInput: { maxLength: MAX_TAG_LENGTH } };
 
@@ -105,8 +97,8 @@ export function LibraryTagEditor({
           <Box
             sx={{
               border: "1px solid",
-              borderColor: "grey.300",
-              borderRadius: "8px",
+              borderColor: "divider",
+              borderRadius: 2,
               overflow: "hidden",
             }}
           >
@@ -118,9 +110,7 @@ export function LibraryTagEditor({
               }}
             >
               <TableHead>
-                <TableRow
-                  sx={{ bgcolor: "grey.100", "& th": { fontWeight: 600 } }}
-                >
+                <TableRow>
                   <TableCell padding="checkbox" />
                   {/* The input gets the room; the library value can wrap. */}
                   <TableCell sx={{ width: "50%" }}>Tag Value</TableCell>
@@ -178,7 +168,7 @@ export function LibraryTagEditor({
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={ACTIONS_SX}>
+      <DialogActions>
         <Button onClick={onReset} sx={{ mr: "auto" }}>
           Reset to {sourceName} Values
         </Button>
@@ -307,7 +297,7 @@ export function CustomTagEditor({
           />
         </Stack>
       </DialogContent>
-      <DialogActions sx={ACTIONS_SX}>
+      <DialogActions>
         {onRemove && (
           <Button color="error" onClick={onRemove} sx={{ mr: "auto" }}>
             Remove Tag
