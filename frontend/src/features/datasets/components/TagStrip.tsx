@@ -273,10 +273,18 @@ export default function TagStrip({
             values: {
               ...(result.reset ? {} : edit.values),
               ...Object.fromEntries(
-                result.rows.map((row) => [
-                  row.source,
-                  { on: row.on, tag: row.tag.trim() },
-                ]),
+                result.rows
+                  // After a reset, only rows changed since; an untouched
+                  // reset stores `{}` like a fresh key. Without one, an
+                  // unchanged row is what undoes an earlier rename.
+                  .filter(
+                    (row) =>
+                      !result.reset || !row.on || row.tag.trim() !== row.source,
+                  )
+                  .map((row) => [
+                    row.source,
+                    { on: row.on, tag: row.tag.trim() },
+                  ]),
               ),
             },
           });

@@ -180,6 +180,9 @@ describe("TagStrip", () => {
       within(editor()).getByRole("button", { name: "Done" }),
     );
 
+    // Stored as untouched, as before Reset moved into the dialog.
+    expect(latest.library.biosample?.values).toEqual({});
+
     await userEvent.click(
       screen.getByRole("button", { name: "Select the rest" }),
     );
