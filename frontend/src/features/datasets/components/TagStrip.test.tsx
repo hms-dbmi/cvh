@@ -127,6 +127,9 @@ describe("TagStrip", () => {
     await userEvent.click(
       within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
     expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
   });
 
@@ -148,6 +151,9 @@ describe("TagStrip", () => {
     await openKey("lab");
     await userEvent.click(
       within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+    );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
     );
     expect(sent()[0]).toContainEqual({ key: "lab", tag: "Some Lab" });
   });

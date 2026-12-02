@@ -51,7 +51,6 @@ export function LibraryTagEditor({
   initial,
   appliedKeys,
   onDone,
-  onReset,
   onCancel,
 }: {
   // The key's library name, e.g. "biosample", shown when it's been renamed.
@@ -61,13 +60,21 @@ export function LibraryTagEditor({
   initial: { key: string; on: boolean; rows: ValueRow[] };
   // Normalized keys the selection is already tagged with, this one aside.
   appliedKeys: Set<string>;
-  // Whether the tag is applied stays the strip's to change.
-  onDone: (edit: { key: string; rows: ValueRow[] }) => void;
-  onReset: () => void;
+  // Whether the tag is applied stays the strip's to change. `reset` means
+  // earlier edits to values not in this selection go too.
+  onDone: (edit: { key: string; rows: ValueRow[]; reset: boolean }) => void;
   onCancel: () => void;
 }) {
   const [key, setKey] = useState(initial.key);
   const [rows, setRows] = useState(initial.rows);
+  const [reset, setReset] = useState(false);
+  // Back to the library's title and values, in the dialog, to be kept with
+  // Done or dropped with Cancel.
+  const resetToLibrary = () => {
+    setKey(libraryKey);
+    setRows(initial.rows.map((row) => ({ ...row, tag: row.source, on: true })));
+    setReset(true);
+  };
   const updateRow = (source: string, change: Partial<ValueRow>) =>
     setRows((prev) =>
       prev.map((row) => (row.source === source ? { ...row, ...change } : row)),
@@ -179,14 +186,14 @@ export function LibraryTagEditor({
         </Stack>
       </DialogContent>
       <DialogActions sx={ACTIONS_SX}>
-        <Button onClick={onReset} sx={{ mr: "auto" }}>
+        <Button onClick={resetToLibrary} sx={{ mr: "auto" }}>
           Reset to {sourceName} Values
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
         <Button
           variant="contained"
           disabled={incomplete}
-          onClick={() => onDone({ key: key.trim(), rows })}
+          onClick={() => onDone({ key: key.trim(), rows, reset })}
         >
           {clash ? "Save Anyway" : "Done"}
         </Button>
