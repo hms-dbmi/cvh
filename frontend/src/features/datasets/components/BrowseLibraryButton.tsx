@@ -20,7 +20,6 @@ import ListItemText from "@mui/material/ListItemText";
 import Paper from "@mui/material/Paper";
 import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Tab from "@mui/material/Tab";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -969,6 +968,7 @@ function AddToWorkspaceButton({
       disabled={!projectId || selected.size === 0 || adding}
       startIcon={<Plus size={20} />}
       variant="contained"
+      disableElevation
       sx={{
         textTransform: "none",
         fontSize: 14,
@@ -1243,163 +1243,156 @@ export default function BrowseLibraryButton({
   }
 
   return (
-    // The dialog takes the library theme; the button that opens it is part
-    // of the workspace page and keeps its colours.
-    <ThemeProvider theme={libraryTheme}>
-      <DialogButton
-        open={open}
-        setOpen={setOpen}
-        text={{
-          button: "Browse Library",
-          title: "Browse Data Library",
-        }}
-        isForm={false}
-        onClose={handleClose}
-        fullScreen={!!selectedDcc}
-        // The chat's inputs cancel edits with Escape without stopping it, and
-        // closing throws away the conversation, from either tab.
-        disableEscapeKeyDown={!!selectedDcc && exploreOpened}
-        closeButtonProps={
-          selectedDcc
-            ? { sx: { display: "none" } }
-            : // Closes the dialog like other dialogs' Done, so it stays black.
-              {
-                sx: {
-                  padding: "12px 16px",
-                  borderRadius: "8px",
-                  bgcolor: "common.black",
-                  "&:hover": { bgcolor: "#3A4247" },
-                },
+    <DialogButton
+      open={open}
+      dialogTheme={libraryTheme}
+      setOpen={setOpen}
+      text={{
+        button: "Browse Library",
+        title: "Browse Data Library",
+      }}
+      isForm={false}
+      onClose={handleClose}
+      fullScreen={!!selectedDcc}
+      // The chat's inputs cancel edits with Escape without stopping it, and
+      // closing throws away the conversation, from either tab.
+      disableEscapeKeyDown={!!selectedDcc && exploreOpened}
+      closeButtonProps={
+        selectedDcc
+          ? { sx: { display: "none" } }
+          : // Closes the dialog like other dialogs' Done, so it stays black.
+            {
+              sx: {
+                padding: "12px 16px",
+                borderRadius: "8px",
+                bgcolor: "common.black",
+                "&:hover": { bgcolor: "#3A4247" },
+              },
+            }
+      }
+      actionButtons={actionButtons}
+      buttonProps={{
+        startIcon: <Database size={20} />,
+        sx: { border: "1px solid #C8CCCE", borderRadius: "8px" },
+        ...buttonProps,
+      }}
+    >
+      {selectedDcc ? (
+        <Stack sx={{ height: "100%" }}>
+          <LibraryHeader
+            dcc={selectedDcc}
+            backLabel={
+              tab === "explore" && selectingIds !== null
+                ? "Back to Explore"
+                : "Back to Data Catalogs"
+            }
+            onBack={() => {
+              if (tab === "explore" && selectingIds !== null) {
+                setExploreSelected(new Map());
+                setExploreTagEdits(EMPTY_TAG_EDITS);
+                setSelectingIds(null);
+              } else {
+                leaveLibrary(backToCatalogs);
               }
-        }
-        actionButtons={actionButtons}
-        buttonProps={{
-          startIcon: <Database size={20} />,
-          sx: {
-            border: "1px solid #C8CCCE",
-            borderRadius: "8px",
-            color: "text.primary",
-          },
-          ...buttonProps,
-        }}
-      >
-        {selectedDcc ? (
-          <Stack sx={{ height: "100%" }}>
-            <LibraryHeader
+            }}
+            onClose={() => leaveLibrary(closeLibrary)}
+            tab={tab}
+            onTabChange={handleTabChange}
+          />
+          <Box
+            {...panelProps("browse")}
+            sx={{ display: tab === "browse" ? "block" : "none" }}
+          >
+            <DccDetailView
               dcc={selectedDcc}
-              backLabel={
-                tab === "explore" && selectingIds !== null
-                  ? "Back to Explore"
-                  : "Back to Data Catalogs"
-              }
-              onBack={() => {
-                if (tab === "explore" && selectingIds !== null) {
-                  setExploreSelected(new Map());
-                  setExploreTagEdits(EMPTY_TAG_EDITS);
-                  setSelectingIds(null);
-                } else {
-                  leaveLibrary(backToCatalogs);
-                }
+              selected={browseSelected}
+              setSelected={setBrowseSelected}
+              tagging={{
+                edits: browseTagEdits,
+                onChange: setBrowseTagEdits,
+                workspaceTags,
+                onFilesChange: updateSelected(setBrowseSelected),
               }}
-              onClose={() => leaveLibrary(closeLibrary)}
-              tab={tab}
-              onTabChange={handleTabChange}
             />
-            <Box
-              {...panelProps("browse")}
-              sx={{ display: tab === "browse" ? "block" : "none" }}
-            >
-              <DccDetailView
+          </Box>
+          {/* Always there, so the Explore tab's aria-controls has a target;
+              its contents load on the first visit. */}
+          <Box
+            {...panelProps("explore")}
+            sx={{
+              display: tab === "explore" ? "flex" : "none",
+              flexDirection: "column",
+              flex: 1,
+              // Let it shrink to the space left, so the chat scrolls inside
+              // itself instead of growing the whole dialog.
+              minHeight: 0,
+              px: 3,
+            }}
+          >
+            {exploreOpened && (
+              <ExploreLibrary
                 dcc={selectedDcc}
-                selected={browseSelected}
-                setSelected={setBrowseSelected}
+                selectingIds={selectingIds}
+                onFileIdsChange={setExploreFileIds}
+                onConversationChange={setHasConversation}
+                selected={exploreSelected}
+                setSelected={setExploreSelected}
                 tagging={{
-                  edits: browseTagEdits,
-                  onChange: setBrowseTagEdits,
+                  edits: exploreTagEdits,
+                  onChange: setExploreTagEdits,
                   workspaceTags,
-                  onFilesChange: updateSelected(setBrowseSelected),
+                  onFilesChange: updateSelected(setExploreSelected),
                 }}
               />
-            </Box>
-            {/* Always there, so the Explore tab's aria-controls has a target;
-              its contents load on the first visit. */}
-            <Box
-              {...panelProps("explore")}
-              sx={{
-                display: tab === "explore" ? "flex" : "none",
-                flexDirection: "column",
-                flex: 1,
-                // Let it shrink to the space left, so the chat scrolls inside
-                // itself instead of growing the whole dialog.
-                minHeight: 0,
-                px: 3,
-              }}
-            >
-              {exploreOpened && (
-                <ExploreLibrary
-                  dcc={selectedDcc}
-                  selectingIds={selectingIds}
-                  onFileIdsChange={setExploreFileIds}
-                  onConversationChange={setHasConversation}
-                  selected={exploreSelected}
-                  setSelected={setExploreSelected}
-                  tagging={{
-                    edits: exploreTagEdits,
-                    onChange: setExploreTagEdits,
-                    workspaceTags,
-                    onFilesChange: updateSelected(setExploreSelected),
-                  }}
-                />
-              )}
-            </Box>
-            <Dialog
-              open={pendingLeave !== null}
-              onClose={() => setPendingLeave(null)}
-            >
-              <DialogTitle>Leave this library?</DialogTitle>
-              <DialogContent>
-                <DialogContentText>
-                  Your Explore conversation and charts will be lost.
-                </DialogContentText>
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setPendingLeave(null)}>Stay</Button>
-                <Button
-                  variant="contained"
-                  onClick={() => {
-                    pendingLeave?.();
-                    setPendingLeave(null);
-                  }}
-                >
-                  Leave
-                </Button>
-              </DialogActions>
-            </Dialog>
-          </Stack>
-        ) : (
-          <Box sx={{ mt: 2 }}>
-            {isLoading && (
-              <Stack alignItems="center" py={4}>
-                <CircularProgress />
-              </Stack>
-            )}
-            {dccs && (
-              <Grid container spacing={3}>
-                {dccs.map((dcc) => (
-                  <Grid key={dcc.id} size={6}>
-                    <DccCard dcc={dcc} onClick={() => setSelectedDcc(dcc)} />
-                  </Grid>
-                ))}
-              </Grid>
-            )}
-            {dccs?.length === 0 && (
-              <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
-                No data sources found.
-              </Typography>
             )}
           </Box>
-        )}
-      </DialogButton>
-    </ThemeProvider>
+          <Dialog
+            open={pendingLeave !== null}
+            onClose={() => setPendingLeave(null)}
+          >
+            <DialogTitle>Leave this library?</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                Your Explore conversation and charts will be lost.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setPendingLeave(null)}>Stay</Button>
+              <Button
+                variant="contained"
+                onClick={() => {
+                  pendingLeave?.();
+                  setPendingLeave(null);
+                }}
+              >
+                Leave
+              </Button>
+            </DialogActions>
+          </Dialog>
+        </Stack>
+      ) : (
+        <Box sx={{ mt: 2 }}>
+          {isLoading && (
+            <Stack alignItems="center" py={4}>
+              <CircularProgress />
+            </Stack>
+          )}
+          {dccs && (
+            <Grid container spacing={3}>
+              {dccs.map((dcc) => (
+                <Grid key={dcc.id} size={6}>
+                  <DccCard dcc={dcc} onClick={() => setSelectedDcc(dcc)} />
+                </Grid>
+              ))}
+            </Grid>
+          )}
+          {dccs?.length === 0 && (
+            <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+              No data sources found.
+            </Typography>
+          )}
+        </Box>
+      )}
+    </DialogButton>
   );
 }

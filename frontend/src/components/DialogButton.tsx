@@ -5,6 +5,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem, { type MenuItemProps } from "@mui/material/MenuItem";
+import { type Theme, ThemeProvider } from "@mui/material/styles";
 import {
   type FormEvent,
   type PropsWithChildren,
@@ -32,6 +33,8 @@ interface CoreFormDialogProps {
   fullScreen?: boolean;
   // Keep the dialog open on Escape, for content that uses Escape itself.
   disableEscapeKeyDown?: boolean;
+  // A theme for the dialog only; the button that opens it keeps the page's.
+  dialogTheme?: Theme;
 }
 
 type ActionProps =
@@ -70,6 +73,7 @@ export default function DialogButton({
   closeButtonProps,
   fullScreen = false,
   disableEscapeKeyDown = false,
+  dialogTheme,
   buttonProps,
   menuItemProps,
   children,
@@ -101,6 +105,68 @@ export default function DialogButton({
     [onSubmit],
   );
 
+  const dialog = (
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      slotProps={
+        isForm
+          ? {
+              paper: {
+                component: "form",
+                onSubmit: submit,
+              },
+            }
+          : {}
+      }
+      fullWidth
+      maxWidth="md"
+      fullScreen={fullScreen}
+      disableEscapeKeyDown={disableEscapeKeyDown}
+      sx={{
+        ".MuiDialog-paper": {
+          padding: 2,
+        },
+      }}
+    >
+      <DialogTitle>{text.title}</DialogTitle>
+      <DialogContent>
+        {text.description && (
+          <DialogContentText>{text.description}</DialogContentText>
+        )}
+        {children}
+      </DialogContent>
+      {/* Out to the paper's edges, past its padding, so the rule above
+          the actions spans the dialog. */}
+      <DialogActions sx={{ mx: -2, mb: -2 }}>
+        {isForm ? (
+          <Button
+            onClick={handleClose}
+            {...sharedButtonProps}
+            {...closeButtonProps}
+          >
+            {text.cancelButton ?? "Cancel"}
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            onClick={handleClose}
+            {...sharedButtonProps}
+            {...closeButtonProps}
+          >
+            Done
+          </Button>
+        )}
+        {actionButtons && actionButtons}
+        {isForm && !actionButtons && (
+          <Button variant="contained" type="submit" {...sharedButtonProps}>
+            {text.submitButton ?? "Submit"}
+          </Button>
+        )}
+      </DialogActions>
+    </Dialog>
+  );
+
   return (
     <>
       {isButton && (
@@ -113,63 +179,11 @@ export default function DialogButton({
           {text.button}
         </MenuItem>
       )}
-      <Dialog
-        open={open}
-        onClose={handleClose}
-        slotProps={
-          isForm
-            ? {
-                paper: {
-                  component: "form",
-                  onSubmit: submit,
-                },
-              }
-            : {}
-        }
-        fullWidth
-        maxWidth="md"
-        fullScreen={fullScreen}
-        disableEscapeKeyDown={disableEscapeKeyDown}
-        sx={{
-          ".MuiDialog-paper": {
-            padding: 2,
-          },
-        }}
-      >
-        <DialogTitle>{text.title}</DialogTitle>
-        <DialogContent>
-          {text.description && (
-            <DialogContentText>{text.description}</DialogContentText>
-          )}
-          {children}
-        </DialogContent>
-        <DialogActions>
-          {isForm ? (
-            <Button
-              onClick={handleClose}
-              {...sharedButtonProps}
-              {...closeButtonProps}
-            >
-              {text.cancelButton ?? "Cancel"}
-            </Button>
-          ) : (
-            <Button
-              variant="contained"
-              onClick={handleClose}
-              {...sharedButtonProps}
-              {...closeButtonProps}
-            >
-              Done
-            </Button>
-          )}
-          {actionButtons && actionButtons}
-          {isForm && !actionButtons && (
-            <Button variant="contained" type="submit" {...sharedButtonProps}>
-              {text.submitButton ?? "Submit"}
-            </Button>
-          )}
-        </DialogActions>
-      </Dialog>
+      {dialogTheme ? (
+        <ThemeProvider theme={dialogTheme}>{dialog}</ThemeProvider>
+      ) : (
+        dialog
+      )}
     </>
   );
 }
