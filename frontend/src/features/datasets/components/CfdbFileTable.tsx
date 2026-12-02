@@ -3,6 +3,7 @@ import Stack from "@mui/material/Stack";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import TableSortLabel from "@mui/material/TableSortLabel";
 import Typography from "@mui/material/Typography";
 import { LinkSimple } from "@phosphor-icons/react";
 import { memo, useLayoutEffect, useRef, useState } from "react";
@@ -56,15 +57,75 @@ export function toggleAllInView<T>(
   return { next, leftOut };
 }
 
+// The columns a file list can be sorted by, reading what their cells show.
+// Tag columns sort by the library's value, not the user's edits to it, so
+// ticking a row or renaming a tag doesn't move rows.
+type SortKey = "name" | "type" | LibraryTagKey | "assembly" | "collections";
+export type Sort = { key: SortKey; dir: "asc" | "desc" };
+
+const SORT_VALUE: Record<SortKey, (file: CfdbFile) => string | null> = {
+  name: (f) => f.filename,
+  type: (f) => f.fileFormat?.name ?? null,
+  assay: (f) => libraryTagValue(f, "assay"),
+  biosample: (f) => libraryTagValue(f, "biosample"),
+  output: (f) => libraryTagValue(f, "output"),
+  target: (f) => libraryTagValue(f, "target"),
+  assembly: (f) => f.genomeAssembly ?? null,
+  collections: (f) =>
+    f.collections
+      ?.map((c) => c.abbreviation || c.name || c.localId)
+      .join(", ") ?? null,
+};
+
+/** The files in `sort` order, files without a value last either way. */
+export function sortFiles(files: CfdbFile[], sort: Sort | null): CfdbFile[] {
+  if (!sort) return files;
+  const value = SORT_VALUE[sort.key];
+  const dir = sort.dir === "asc" ? 1 : -1;
+  return [...files].sort((a, b) => {
+    const va = value(a) || null;
+    const vb = value(b) || null;
+    if (va === vb) return 0;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return (
+      dir *
+      va.localeCompare(vb, undefined, { numeric: true, sensitivity: "base" })
+    );
+  });
+}
+
+/** Clicking a column sorts by it; clicking it again turns the order round. */
+export function nextSort(sort: Sort | null, key: SortKey): Sort {
+  const flip = sort?.key === key && sort.dir === "asc";
+  return { key, dir: flip ? "desc" : "asc" };
+}
+
+const SORT_COLUMNS: [SortKey, string][] = [
+  ["name", "Dataset Name"],
+  ["type", "Type"],
+  ["assay", "Assay Type"],
+  ["biosample", "Biosample"],
+  ["output", "Output"],
+  ["target", "Assay Target"],
+  ["assembly", "Assembly"],
+  ["collections", "Collections"],
+];
+
 // The Data Library's file table, shared by Browse and Explore's file selection.
+// With `onSort`, the column headings sort the list.
 export function FileTableHead({
   selectableCount,
   selectedCount,
   onToggleAll,
+  sort,
+  onSort,
 }: {
   selectableCount: number;
   selectedCount: number;
   onToggleAll: () => void;
+  sort?: Sort | null;
+  onSort?: (key: SortKey) => void;
 }) {
   return (
     <TableHead>
@@ -90,14 +151,24 @@ export function FileTableHead({
             onChange={onToggleAll}
           />
         </TableCell>
-        <TableCell>Dataset Name</TableCell>
-        <TableCell>Type</TableCell>
-        <TableCell>Assay Type</TableCell>
-        <TableCell>Biosample</TableCell>
-        <TableCell>Output</TableCell>
-        <TableCell>Assay Target</TableCell>
-        <TableCell>Assembly</TableCell>
-        <TableCell>Collections</TableCell>
+        {SORT_COLUMNS.map(([key, label]) => (
+          <TableCell
+            key={key}
+            sortDirection={sort?.key === key ? sort.dir : false}
+          >
+            {onSort ? (
+              <TableSortLabel
+                active={sort?.key === key}
+                direction={sort?.key === key ? sort.dir : "asc"}
+                onClick={() => onSort(key)}
+              >
+                {label}
+              </TableSortLabel>
+            ) : (
+              label
+            )}
+          </TableCell>
+        ))}
         <TableCell sx={{ minWidth: 300 }}>Description</TableCell>
       </TableRow>
     </TableHead>
