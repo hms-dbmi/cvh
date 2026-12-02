@@ -201,7 +201,6 @@ function Footer() {
                   borderRadius: "10px",
                   px: "22px",
                   py: "16px",
-                  textTransform: "none",
                   "&:hover": { bgcolor: BUTTON_BG, opacity: 0.9 },
                 }}
               >
