@@ -1259,7 +1259,19 @@ export default function BrowseLibraryButton({
         // The chat's inputs cancel edits with Escape without stopping it, and
         // closing throws away the conversation, from either tab.
         disableEscapeKeyDown={!!selectedDcc && exploreOpened}
-        closeButtonProps={selectedDcc ? { sx: { display: "none" } } : undefined}
+        closeButtonProps={
+          selectedDcc
+            ? { sx: { display: "none" } }
+            : // Closes the dialog like other dialogs' Done, so it stays black.
+              {
+                sx: {
+                  padding: "12px 16px",
+                  borderRadius: "8px",
+                  bgcolor: "common.black",
+                  "&:hover": { bgcolor: "#3A4247" },
+                },
+              }
+        }
         actionButtons={actionButtons}
         buttonProps={{
           startIcon: <Database size={20} />,
