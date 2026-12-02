@@ -52,7 +52,7 @@ import {
   useRef,
   useState,
 } from "react";
-import theme, { libraryTheme } from "@/theme";
+import { libraryTheme } from "@/theme";
 import type { DccType } from "../../../../cfdb-types";
 import {
   buildCfdbFileSourceUrl,
@@ -1241,8 +1241,8 @@ export default function BrowseLibraryButton({
           : // Closes the dialog like other dialogs' Done, so it stays black.
             {
               sx: {
-                bgcolor: theme.palette.primary.main,
-                "&:hover": { bgcolor: theme.palette.primary.dark },
+                bgcolor: "common.black",
+                "&:hover": { bgcolor: "common.black" },
               },
             }
       }
