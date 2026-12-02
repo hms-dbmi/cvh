@@ -265,23 +265,26 @@ export default function TagStrip({
         initial={{ key: edit.key, on: edit.on, rows }}
         appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
-        onReset={() => {
-          // Back to the library's title and values, still on or off as now.
-          setLibrary(libraryKey, { key: libraryKey, on: edit.on, values: {} });
-          setEditing(null);
-        }}
         onDone={(result) => {
           setLibrary(libraryKey, {
             key: result.key,
             on: edit.on,
             // Kept per library value, so values seen later keep their names.
             values: {
-              ...edit.values,
+              ...(result.reset ? {} : edit.values),
               ...Object.fromEntries(
-                result.rows.map((row) => [
-                  row.source,
-                  { on: row.on, tag: row.tag.trim() },
-                ]),
+                result.rows
+                  // After a reset, only rows changed since; an untouched
+                  // reset stores `{}` like a fresh key. Without one, an
+                  // unchanged row is what undoes an earlier rename.
+                  .filter(
+                    (row) =>
+                      !result.reset || !row.on || row.tag.trim() !== row.source,
+                  )
+                  .map((row) => [
+                    row.source,
+                    { on: row.on, tag: row.tag.trim() },
+                  ]),
               ),
             },
           });
