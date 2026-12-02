@@ -33,7 +33,10 @@ import {
   DatasetRow,
   FileTableHead,
   MAX_ADD_FILES,
+  nextSort,
   type SelectedFiles,
+  type Sort,
+  sortFiles,
 } from "./CfdbFileTable";
 import TagStrip, { type Tagging } from "./TagStrip";
 
@@ -227,6 +230,9 @@ export function ExploreFileTable({
     );
   }, [selectable, setSelected]);
 
+  const [sort, setSort] = useState<Sort | null>(null);
+  const rows = useMemo(() => sortFiles(listed, sort), [listed, sort]);
+
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const handleToggleExpanded = useCallback((id: string) => {
     setExpandedIds((prev) => {
@@ -278,9 +284,11 @@ export function ExploreFileTable({
             selectableCount={selectable.size}
             selectedCount={selected.size}
             onToggleAll={handleToggleAll}
+            sort={sort}
+            onSort={(key) => setSort((prev) => nextSort(prev, key))}
           />
           <TableBody>
-            {listed.map((file, index) => (
+            {rows.map((file, index) => (
               <DatasetRow
                 key={file.localId}
                 file={file}

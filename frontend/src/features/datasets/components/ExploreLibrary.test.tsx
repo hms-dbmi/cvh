@@ -145,6 +145,21 @@ describe("ExploreFileTable", () => {
     expect(bigwigBox).toBeChecked();
   });
 
+  it("sorts by a column, and back, from its heading", async () => {
+    fetchMock.mockImplementation(() => cfdbUp([fastq, bigwig]));
+    renderTable();
+    await rowFor("a.bigwig");
+    const names = () =>
+      screen.getAllByText(/\.(bigwig|fastq)$/).map((el) => el.textContent);
+    expect(names()).toEqual(["b.fastq", "a.bigwig"]);
+
+    const heading = screen.getByRole("button", { name: "Dataset Name" });
+    fireEvent.click(heading);
+    expect(names()).toEqual(["a.bigwig", "b.fastq"]);
+    fireEvent.click(heading);
+    expect(names()).toEqual(["b.fastq", "a.bigwig"]);
+  });
+
   it("shows the selection's tags, as chips while they're applied", async () => {
     fetchMock.mockImplementation(() => cfdbUp([bigwig, fastq]));
     renderTable();
