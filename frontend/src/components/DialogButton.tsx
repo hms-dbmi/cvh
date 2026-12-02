@@ -61,7 +61,8 @@ type DialogProps =
       onSubmit?: undefined;
     } & ActionProps);
 
-const sharedButtonProps = { sx: { padding: "12px 16px", borderRadius: "8px" } };
+// Callers' sx adds to this rather than replacing it.
+const sharedButtonSx = { padding: "12px 16px", borderRadius: "8px" };
 
 export default function DialogButton({
   open,
@@ -142,8 +143,8 @@ export default function DialogButton({
         {isForm ? (
           <Button
             onClick={handleClose}
-            {...sharedButtonProps}
             {...closeButtonProps}
+            sx={[sharedButtonSx, closeButtonProps?.sx ?? {}].flat()}
           >
             {text.cancelButton ?? "Cancel"}
           </Button>
@@ -151,15 +152,15 @@ export default function DialogButton({
           <Button
             variant="contained"
             onClick={handleClose}
-            {...sharedButtonProps}
             {...closeButtonProps}
+            sx={[sharedButtonSx, closeButtonProps?.sx ?? {}].flat()}
           >
             Done
           </Button>
         )}
         {actionButtons && actionButtons}
         {isForm && !actionButtons && (
-          <Button variant="contained" type="submit" {...sharedButtonProps}>
+          <Button variant="contained" type="submit" sx={sharedButtonSx}>
             {text.submitButton ?? "Submit"}
           </Button>
         )}

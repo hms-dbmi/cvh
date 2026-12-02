@@ -17,10 +17,6 @@ declare module "@mui/material/Typography" {
   }
 }
 
-// Borders and the pale fill behind table heads and chips.
-const GRAY01 = "#EFF3F5";
-const GRAY04 = "#CAD5DA";
-
 const theme = createTheme({
   palette: {
     primary: {
@@ -33,7 +29,7 @@ const theme = createTheme({
       contrastText: "#212121",
     },
     info: {
-      main: "#3054A6", // CVH blue - links and info alerts
+      main: "#3054A6", // CVH blue - links, info alerts, the library dialog
       dark: "#213C7A",
     },
     success: {
@@ -42,7 +38,6 @@ const theme = createTheme({
     },
     warning: {
       main: "#E0A030",
-      dark: "#9A5B00",
       light: "#FFF4E0",
     },
     grey: {
@@ -67,11 +62,6 @@ const theme = createTheme({
   },
 
   components: {
-    MuiButton: {
-      styleOverrides: {
-        root: { fontWeight: 600 },
-      },
-    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: { borderRadius: 6 },
@@ -79,22 +69,28 @@ const theme = createTheme({
     },
     MuiDialog: {
       styleOverrides: {
-        paper: {
+        paper: ({ theme }) => ({
           borderRadius: 12,
-          border: `1px solid ${GRAY04}`,
+          border: `1px solid ${theme.palette.divider}`,
           boxShadow: "0 12px 40px rgba(33, 33, 33, 0.18)",
-        },
+        }),
         paperFullScreen: { borderRadius: 0, border: 0, boxShadow: "none" },
       },
     },
     MuiDialogActions: {
       styleOverrides: {
-        root: { borderTop: `1px solid ${GRAY04}`, padding: "16px 24px" },
+        root: ({ theme }) => ({
+          borderTop: `1px solid ${theme.palette.divider}`,
+          padding: "16px 24px",
+        }),
       },
     },
     MuiTableHead: {
       styleOverrides: {
-        root: { backgroundColor: GRAY01, "& th": { fontWeight: 600 } },
+        root: ({ theme }) => ({
+          backgroundColor: theme.palette.grey[100],
+          "& th": { fontWeight: 600 },
+        }),
       },
     },
     MuiTableRow: {
@@ -107,19 +103,20 @@ const theme = createTheme({
       variants: [
         {
           props: { variant: "filled", color: "default" },
-          style: { backgroundColor: GRAY01 },
+          style: ({ theme }) => ({ backgroundColor: theme.palette.grey[100] }),
         },
       ],
     },
     MuiAlert: {
       styleOverrides: {
-        standardWarning: {
-          backgroundColor: "#FFF4E0",
-          border: "1px solid #E0A030",
+        standardWarning: ({ theme }) => ({
+          backgroundColor: theme.palette.warning.light,
+          border: `1px solid ${theme.palette.warning.main}`,
           color: "#663C00",
-        },
-        // White text needs a darker green than success.main.
-        filledSuccess: { backgroundColor: "#1B7A40" },
+        }),
+        // MUI picks dark text for success.main, so the filled toast gets a
+        // darker green that white text reads on (5.4:1).
+        filledSuccess: { backgroundColor: "#1B7A40", color: "#FFFFFF" },
         standardInfo: {
           backgroundColor: "#E9EFFB",
           border: "1px solid #B8C5E3",
@@ -246,12 +243,7 @@ const theme = createTheme({
 // for actions and selection; the rest of the app keeps black.
 export const libraryTheme = createTheme(theme, {
   palette: {
-    primary: {
-      main: "#3054A6",
-      light: "#5B78C0",
-      dark: "#213C7A",
-      contrastText: "#FFFFFF",
-    },
+    primary: theme.palette.info,
   },
 });
 
