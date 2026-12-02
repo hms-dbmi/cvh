@@ -38,6 +38,7 @@ const theme = createTheme({
     },
     success: {
       main: "#27AE60", // Published / processed
+      contrastText: "#FFFFFF",
     },
     warning: {
       main: "#E0A030",
@@ -65,8 +66,6 @@ const theme = createTheme({
     },
   },
 
-  shape: { borderRadius: 8 },
-
   components: {
     MuiButton: {
       styleOverrides: {
@@ -85,6 +84,7 @@ const theme = createTheme({
           border: `1px solid ${GRAY04}`,
           boxShadow: "0 12px 40px rgba(33, 33, 33, 0.18)",
         },
+        paperFullScreen: { borderRadius: 0, border: 0, boxShadow: "none" },
       },
     },
     MuiDialogActions: {
@@ -103,16 +103,23 @@ const theme = createTheme({
       },
     },
     MuiChip: {
-      styleOverrides: {
-        filled: { backgroundColor: GRAY01 },
-      },
+      // Only uncoloured chips; a coloured one keeps its colour.
+      variants: [
+        {
+          props: { variant: "filled", color: "default" },
+          style: { backgroundColor: GRAY01 },
+        },
+      ],
     },
     MuiAlert: {
       styleOverrides: {
         standardWarning: {
           backgroundColor: "#FFF4E0",
           border: "1px solid #E0A030",
+          color: "#663C00",
         },
+        // White text needs a darker green than success.main.
+        filledSuccess: { backgroundColor: "#1B7A40" },
         standardInfo: {
           backgroundColor: "#E9EFFB",
           border: "1px solid #B8C5E3",
