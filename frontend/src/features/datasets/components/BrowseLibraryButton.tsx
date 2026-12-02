@@ -52,6 +52,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { libraryTheme } from "@/theme";
 import type { DccType } from "../../../../cfdb-types";
 import {
   buildCfdbFileSourceUrl,
@@ -248,19 +249,17 @@ function FilterDropdown({
         disabled={disabled}
         endIcon={<CaretDown size={14} />}
         sx={{
-          bgcolor: hasSelection ? "black" : "#F5F7FA",
-          color: hasSelection ? "white" : "black",
+          bgcolor: hasSelection ? "primary.main" : "grey.50",
+          color: hasSelection ? "primary.contrastText" : "text.primary",
           border: "1px solid #C8CCCE",
           borderRadius: "4px",
           px: 1,
           py: 0.5,
           fontSize: 12,
-          fontWeight: 500,
-          textTransform: "none",
           letterSpacing: "0.1px",
           minWidth: 0,
           "&:hover": {
-            bgcolor: hasSelection ? "#333" : "#EFF3F5",
+            bgcolor: hasSelection ? "primary.dark" : "grey.100",
           },
         }}
       >
@@ -335,31 +334,13 @@ function FilterDropdown({
             justifyContent="center"
             sx={{ pt: 0.5 }}
           >
-            <Button
-              onClick={handleClear}
-              sx={{
-                textTransform: "none",
-                fontSize: 14,
-                fontWeight: 500,
-                color: "black",
-                letterSpacing: "0.28px",
-              }}
-            >
+            <Button onClick={handleClear} sx={{ color: "black" }}>
               Clear All
             </Button>
             <Button
               onClick={handleApply}
               variant="contained"
-              sx={{
-                bgcolor: "black",
-                textTransform: "none",
-                fontSize: 14,
-                fontWeight: 500,
-                borderRadius: "8px",
-                letterSpacing: "0.28px",
-                px: 3,
-                "&:hover": { bgcolor: "#333" },
-              }}
+              sx={{ borderRadius: "8px", px: 3 }}
             >
               Apply
             </Button>
@@ -968,20 +949,14 @@ function AddToWorkspaceButton({
       onClick={handleAddOnce}
       disabled={!projectId || selected.size === 0 || adding}
       startIcon={<Plus size={20} />}
+      variant="contained"
+      disableElevation
       sx={{
-        bgcolor: "black",
-        color: "white",
-        textTransform: "none",
-        fontSize: 14,
-        fontWeight: 500,
-        letterSpacing: "0.28px",
         borderRadius: "8px",
         px: 2,
         py: 1.25,
         // A long workspace name ends in "…" rather than widening the bar.
         maxWidth: 400,
-        "&:hover": { bgcolor: "#333" },
-        "&.Mui-disabled": { bgcolor: "#999", color: "#ccc" },
       }}
     >
       <Box
@@ -1248,6 +1223,7 @@ export default function BrowseLibraryButton({
   return (
     <DialogButton
       open={open}
+      dialogTheme={libraryTheme}
       setOpen={setOpen}
       text={{
         button: "Browse Library",
@@ -1259,7 +1235,17 @@ export default function BrowseLibraryButton({
       // The chat's inputs cancel edits with Escape without stopping it, and
       // closing throws away the conversation, from either tab.
       disableEscapeKeyDown={!!selectedDcc && exploreOpened}
-      closeButtonProps={selectedDcc ? { sx: { display: "none" } } : undefined}
+      closeButtonProps={
+        selectedDcc
+          ? { sx: { display: "none" } }
+          : // Closes the dialog like other dialogs' Done, so it stays black.
+            {
+              sx: {
+                bgcolor: "common.black",
+                "&:hover": { bgcolor: "common.black" },
+              },
+            }
+      }
       actionButtons={actionButtons}
       buttonProps={{
         startIcon: <Database size={20} />,

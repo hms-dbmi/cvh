@@ -286,10 +286,6 @@ export function BottomBar({
             sx={{
               bgcolor: published ? "#27AE60" : "transparent",
               color: published ? "white" : "#4E5A63",
-              textTransform: "none",
-              fontWeight: 500,
-              fontSize: 14,
-              letterSpacing: "0.28px",
               px: 1.5,
               py: 1,
               borderRadius: 2,

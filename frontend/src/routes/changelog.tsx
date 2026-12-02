@@ -3,6 +3,7 @@ import Typography from "@mui/material/Typography";
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { CVH_BLUE } from "@/theme";
 // `?raw` inlines the file's contents as a string at build time — no runtime
 // fetch. Vite's `server.fs.allow` (see vite.config.ts) is extended to the
 // monorepo root so this traversal one level above `frontend/` resolves.
@@ -98,7 +99,7 @@ const componentsMap = {
       component="a"
       target="_blank"
       rel="noopener noreferrer"
-      sx={{ color: "#3054A6", textDecoration: "underline" }}
+      sx={{ color: CVH_BLUE, textDecoration: "underline" }}
       {...props}
     />
   ),
