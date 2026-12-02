@@ -100,7 +100,6 @@ describe("LibraryTagEditor", () => {
         ],
       },
       onDone: vi.fn(),
-      onReset: vi.fn(),
       onCancel: vi.fn(),
     };
     render(<LibraryTagEditor {...props} />);
@@ -143,6 +142,7 @@ describe("LibraryTagEditor", () => {
           count: 2,
         },
       ],
+      reset: false,
     });
   });
 
@@ -160,11 +160,36 @@ describe("LibraryTagEditor", () => {
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 
-  it("resets to the library's values", async () => {
+  it("resets to the library's values in place, kept by Done", async () => {
     const props = renderEditor();
+    const title = screen.getByLabelText("Title");
+    await userEvent.clear(title);
+    await userEvent.type(title, "cell line");
+    const imr90 = screen.getByRole("textbox", { name: "Tag for IMR-90" });
+    await userEvent.clear(imr90);
+    await userEvent.type(imr90, "IMR90");
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Apply whole organism" }),
+    );
+
     await userEvent.click(
       screen.getByRole("button", { name: "Reset to ENCODE Values" }),
     );
-    expect(props.onReset).toHaveBeenCalled();
+    expect(title).toHaveValue("biosample");
+    expect(imr90).toHaveValue("IMR-90");
+    expect(
+      screen.getByRole("checkbox", { name: "Apply whole organism" }),
+    ).toBeChecked();
+    expect(props.onDone).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(props.onDone).toHaveBeenCalledWith({
+      key: "biosample",
+      rows: [
+        { source: "IMR-90", tag: "IMR-90", on: true, count: 2 },
+        { source: "whole organism", tag: "whole organism", on: true, count: 2 },
+      ],
+      reset: true,
+    });
   });
 });

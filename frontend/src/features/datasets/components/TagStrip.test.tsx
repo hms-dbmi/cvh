@@ -127,6 +127,9 @@ describe("TagStrip", () => {
     await userEvent.click(
       within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
     expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
   });
 
@@ -149,7 +152,41 @@ describe("TagStrip", () => {
     await userEvent.click(
       within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
     expect(sent()[0]).toContainEqual({ key: "lab", tag: "Some Lab" });
+  });
+
+  it("resets values the selection no longer has, too", async () => {
+    render(<Strip />);
+    await openKey("biosample");
+    const k562 = within(editor()).getByRole("textbox", {
+      name: "Tag for K562",
+    });
+    await userEvent.clear(k562);
+    await userEvent.type(k562, "X");
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+
+    // Reset with b, the K562 file, out of the selection.
+    await userEvent.click(screen.getByRole("button", { name: "Unselect b" }));
+    await openKey("biosample");
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+    );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+
+    // Stored as untouched, as before Reset moved into the dialog.
+    expect(latest.library.biosample?.values).toEqual({});
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Select the rest" }),
+    );
+    expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
   });
 
   it("merges values renamed alike into one tag", async () => {
