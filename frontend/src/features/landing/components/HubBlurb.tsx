@@ -1,6 +1,7 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { CVH_BLUE } from "@/theme";
 
 const CFDE_URL = "https://commonfund.nih.gov/dataecosystem";
 
@@ -74,7 +75,7 @@ function HubBlurb() {
             href={CFDE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            sx={{ color: "#3054A6", textDecoration: "underline" }}
+            sx={{ color: CVH_BLUE, textDecoration: "underline" }}
           >
             Common Fund Data Ecosystem
           </Box>{" "}

@@ -161,6 +161,10 @@ const theme = createTheme({
   },
 });
 
+// CVH blue: the library's actions and selection, and links on the landing
+// and changelog pages.
+export const CVH_BLUE = "#3054A6";
+
 /**
  * The Browse Library dialog's look, from the library mockups: CVH blue for
  * actions and selection, and the mockups' surfaces. Only that dialog uses
@@ -168,7 +172,7 @@ const theme = createTheme({
  */
 export const libraryTheme = createTheme(theme, {
   palette: {
-    primary: { main: "#3054A6", dark: "#213C7A" },
+    primary: { main: CVH_BLUE, dark: "#213C7A" },
     text: { primary: "#212121" },
   },
   components: {
