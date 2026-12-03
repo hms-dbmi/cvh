@@ -17,6 +17,9 @@ declare module "@mui/material/Typography" {
   }
 }
 
+// The dark grey of CVH's filled buttons, bottom bar and footer.
+export const CVH_DARK_GREY = "#3A4247";
+
 const theme = createTheme({
   palette: {
     primary: {
@@ -159,6 +162,43 @@ const theme = createTheme({
       textTransform: "uppercase",
     },
   },
+
+  components: {
+    // Filled buttons are dark grey, not the black of the primary palette.
+    MuiButton: {
+      styleOverrides: {
+        containedPrimary: {
+          "--variant-containedBg": CVH_DARK_GREY,
+          "&:hover": { "--variant-containedBg": "#262C30" },
+        },
+      },
+    },
+    // Every dialog, after the profile's Update Name design: a large
+    // sentence-case title and dark text buttons.
+    MuiDialogTitle: {
+      styleOverrides: {
+        root: {
+          fontSize: 32,
+          fontWeight: 400,
+          lineHeight: "40px",
+          letterSpacing: 0,
+          // gosling-designer-vec's stylesheet uppercases every h2.
+          textTransform: "none",
+          color: "#212121",
+        },
+      },
+    },
+    MuiDialogActions: {
+      styleOverrides: {
+        root: {
+          // Direct children only: bars laid out inside the actions, like the
+          // library's, size their own buttons.
+          "& > .MuiButton-root": { padding: "8px 12px", borderRadius: 8 },
+          "& > .MuiButton-textPrimary": { color: "#212121" },
+        },
+      },
+    },
+  },
 });
 
 // CVH blue: the library's actions and selection, and links on the landing
@@ -207,23 +247,15 @@ export const libraryTheme = createTheme(theme, {
         },
       },
     },
+    // Sticky header cells paint their own background over the head's.
+    MuiTableCell: {
+      styleOverrides: {
+        stickyHeader: { backgroundColor: theme.palette.grey[100] },
+      },
+    },
     MuiTableRow: {
       styleOverrides: {
         root: { "&.Mui-selected": { backgroundColor: "#F5F8FD" } },
-      },
-    },
-    MuiAlert: {
-      styleOverrides: {
-        standardWarning: {
-          backgroundColor: "#FFF4E0",
-          border: "1px solid #E0A030",
-          color: "#663C00",
-          "& .MuiAlert-icon": { color: "#E0A030" },
-        },
-        standardInfo: {
-          backgroundColor: "#E9EFFB",
-          border: "1px solid #B8C5E3",
-        },
       },
     },
   },

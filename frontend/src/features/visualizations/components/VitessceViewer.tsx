@@ -6,7 +6,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -21,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import DialogHeader from "../../../components/DialogHeader";
 import "../vitessce-overrides.css";
 import { useSnackbarActions } from "@/components/Snackbar/useSnackbarStore";
 import posthog from "@/posthog";
@@ -671,7 +671,9 @@ function VitessceViewer({
         )}
       </Paper>
       <Dialog open={pendingDrop !== null} onClose={() => setPendingDrop(null)}>
-        <DialogTitle>Replace current configuration?</DialogTitle>
+        <DialogHeader size="small" onClose={() => setPendingDrop(null)}>
+          Replace current configuration?
+        </DialogHeader>
         <DialogContent>
           <DialogContentText>
             Dropping <strong>{pendingDrop?.name}</strong> will overwrite the

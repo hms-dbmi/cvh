@@ -3,7 +3,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem, { type MenuItemProps } from "@mui/material/MenuItem";
 import { type Theme, ThemeProvider } from "@mui/material/styles";
 import {
@@ -12,6 +11,7 @@ import {
   type ReactNode,
   useCallback,
 } from "react";
+import DialogHeader from "./DialogHeader";
 
 interface DialogText {
   button: ReactNode;
@@ -35,6 +35,9 @@ interface CoreFormDialogProps {
   disableEscapeKeyDown?: boolean;
   // A theme for the dialog only; the button that opens it keeps the page's.
   dialogTheme?: Theme;
+  // For content that draws its own header, close button included. The
+  // title stays for screen readers, as the dialog's name.
+  hideHeader?: boolean;
 }
 
 type ActionProps =
@@ -61,9 +64,6 @@ type DialogProps =
       onSubmit?: undefined;
     } & ActionProps);
 
-// Callers' sx adds to this rather than replacing it.
-const sharedButtonSx = { padding: "12px 16px", borderRadius: "8px" };
-
 export default function DialogButton({
   open,
   setOpen,
@@ -75,6 +75,7 @@ export default function DialogButton({
   fullScreen = false,
   disableEscapeKeyDown = false,
   dialogTheme,
+  hideHeader = false,
   buttonProps,
   menuItemProps,
   children,
@@ -130,7 +131,9 @@ export default function DialogButton({
         },
       }}
     >
-      <DialogTitle>{text.title}</DialogTitle>
+      <DialogHeader onClose={handleClose} hidden={hideHeader}>
+        {text.title}
+      </DialogHeader>
       <DialogContent>
         {text.description && (
           <DialogContentText>{text.description}</DialogContentText>
@@ -141,11 +144,7 @@ export default function DialogButton({
           past its padding, so the rule spans the dialog. */}
       <DialogActions sx={dialogTheme ? { mx: -2, mb: -2 } : undefined}>
         {isForm ? (
-          <Button
-            onClick={handleClose}
-            {...closeButtonProps}
-            sx={[sharedButtonSx, closeButtonProps?.sx ?? {}].flat()}
-          >
+          <Button onClick={handleClose} {...closeButtonProps}>
             {text.cancelButton ?? "Cancel"}
           </Button>
         ) : (
@@ -153,14 +152,13 @@ export default function DialogButton({
             variant="contained"
             onClick={handleClose}
             {...closeButtonProps}
-            sx={[sharedButtonSx, closeButtonProps?.sx ?? {}].flat()}
           >
             Done
           </Button>
         )}
         {actionButtons && actionButtons}
         {isForm && !actionButtons && (
-          <Button variant="contained" type="submit" sx={sharedButtonSx}>
+          <Button variant="contained" type="submit">
             {text.submitButton ?? "Submit"}
           </Button>
         )}

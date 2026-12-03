@@ -3,7 +3,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import type { MenuItemProps } from "@mui/material/MenuItem";
 import {
   type FormEvent,
@@ -12,6 +11,7 @@ import {
   useCallback,
   useEffect,
 } from "react";
+import DialogHeader from "./DialogHeader";
 
 interface DialogText {
   button: ReactNode;
@@ -106,7 +106,7 @@ export default function DialogButtonCopy({
       fullWidth
       maxWidth="md"
     >
-      <DialogTitle>{text.title}</DialogTitle>
+      <DialogHeader onClose={handleClose}>{text.title}</DialogHeader>
       <DialogContent sx={{ p: 2 }}>
         {text.description && (
           <DialogContentText>{text.description}</DialogContentText>

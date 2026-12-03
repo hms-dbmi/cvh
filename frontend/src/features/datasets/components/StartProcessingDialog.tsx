@@ -3,13 +3,11 @@ import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { X } from "@phosphor-icons/react";
 import NoDataSVG from "@/assets/nodata.svg?react";
 import posthog from "@/posthog";
+import DialogHeader from "../../../components/DialogHeader";
 import { useProcessDataset } from "../api/useDatasets";
 
 interface StartProcessingDialogProps {
@@ -37,17 +35,7 @@ function StartProcessingDialog({
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ pr: 7 }}>
-        Start Data Processing
-        <IconButton
-          aria-label="Close"
-          onClick={onClose}
-          sx={{ position: "absolute", right: 12, top: 12 }}
-          size="small"
-        >
-          <X size={20} />
-        </IconButton>
-      </DialogTitle>
+      <DialogHeader onClose={onClose}>Start Data Processing</DialogHeader>
       <DialogContent>
         <Stack alignItems="center" pt={1}>
           {/* Text panel sits on top; the illustration tucks behind its
@@ -96,11 +84,6 @@ function StartProcessingDialog({
           variant="contained"
           onClick={handleProcess}
           disabled={isPending || !hasWritePermissions}
-          sx={{
-            padding: "10px 16px",
-            borderRadius: "8px",
-            backgroundColor: "#000",
-          }}
         >
           Process Data Source
         </Button>
