@@ -8,7 +8,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid2";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -27,6 +26,7 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Tabs from "@mui/material/Tabs";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import {
   ArrowLeft,
@@ -72,6 +72,7 @@ import {
   useCfdbFileLookup,
 } from "../../../api/cfdb";
 import DialogButton from "../../../components/DialogButton";
+import DialogHeader from "../../../components/DialogHeader";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import type { components } from "../../../types/schema";
 import plural from "../../../utils/plural";
@@ -90,12 +91,14 @@ import {
 } from "../libraryTags";
 import {
   DatasetRow,
+  FILE_TABLE_SX,
   FileTableHead,
   MAX_ADD_FILES,
   type SelectedFiles,
   toggleAllInView,
 } from "./CfdbFileTable";
 import ExploreLibrary, { exploreSummary } from "./ExploreLibrary";
+import LibraryStepper, { type LibraryStep } from "./LibraryStepper";
 import TagStrip, { type Tagging } from "./TagStrip";
 
 function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
@@ -249,7 +252,7 @@ function FilterDropdown({
         disabled={disabled}
         endIcon={<CaretDown size={14} />}
         sx={{
-          bgcolor: hasSelection ? "primary.main" : "grey.50",
+          bgcolor: hasSelection ? "primary.main" : "grey.100",
           color: hasSelection ? "primary.contrastText" : "text.primary",
           border: "1px solid #C8CCCE",
           borderRadius: "4px",
@@ -259,7 +262,7 @@ function FilterDropdown({
           letterSpacing: "0.1px",
           minWidth: 0,
           "&:hover": {
-            bgcolor: hasSelection ? "primary.dark" : "grey.100",
+            bgcolor: hasSelection ? "primary.dark" : "grey.200",
           },
         }}
       >
@@ -558,7 +561,7 @@ function DccDetailView({
       <Box sx={{ flex: 1, overflow: "auto", px: 3, pt: 1 }}>
         <Box
           sx={{
-            bgcolor: "#EFF3F5",
+            bgcolor: "grey.100",
             border: "1px solid #CAD5DA",
             borderRadius: "4px",
             p: 2,
@@ -738,7 +741,7 @@ function DccDetailView({
                 (Assay Type / Target / Collections / Description) push
                 the layout past the viewport, so horizontal scroll is
                 expected here. */}
-            <Table size="small" stickyHeader sx={{ minWidth: 1200 }}>
+            <Table size="small" stickyHeader sx={FILE_TABLE_SX}>
               <FileTableHead
                 selectableCount={selectableFiles.length}
                 selectedCount={selectedInView}
@@ -1039,25 +1042,26 @@ function LibraryHeader({
           <X size={20} />
         </IconButton>
       </Stack>
-      <Typography
-        variant="h5"
-        sx={{ fontSize: 22, fontWeight: 500, lineHeight: "28px", mb: 1 }}
-      >
-        {dcc.dccName}
-      </Typography>
-      {dcc.dccDescription && (
+      {/* The description sits in a tooltip, leaving the room to the files. */}
+      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mb: 2 }}>
         <Typography
-          sx={{
-            fontSize: 16,
-            lineHeight: "24px",
-            letterSpacing: "0.5px",
-            color: "#010101",
-            mb: 2,
-          }}
+          variant="h5"
+          sx={{ fontSize: 22, fontWeight: 500, lineHeight: "28px" }}
         >
-          {dcc.dccDescription}
+          {dcc.dccName}
         </Typography>
-      )}
+        {dcc.dccDescription && (
+          <Tooltip title={dcc.dccDescription} describeChild>
+            <IconButton
+              aria-label={`About ${dcc.dccName}`}
+              size="small"
+              sx={{ color: "#4E5A63" }}
+            >
+              <Info size={20} />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Stack>
       {/* Explore needs the YAC service; without it there's only Browse. */}
       {yacConfigured && (
         <Tabs
@@ -1094,13 +1098,13 @@ function LibraryHeader({
   );
 }
 
-const COUNT_SX = {
-  fontSize: 14,
+// The design's warning orange, for the bar's "too many files" line.
+const WARNING_SX = {
+  fontSize: 11,
   fontWeight: 500,
-  color: "#4E5A63",
-  letterSpacing: "0.28px",
-  mr: "auto",
-  order: -1,
+  lineHeight: "16px",
+  letterSpacing: "0.55px",
+  color: "#E18240",
 } as const;
 
 export default function BrowseLibraryButton({
@@ -1187,36 +1191,67 @@ export default function BrowseLibraryButton({
   const selecting = tab === "browse" || selectingIds !== null;
   const summary = exploreSummary(exploreFileIds);
 
+  // The same four steps in both tabs. Browse lists files at once, so
+  // finding them is done there; Explore finds them in the chat.
+  const picked = selected.size > 0;
+  const steps: LibraryStep[] = [
+    { label: "Choose library", state: "done" },
+    {
+      label: "Find files",
+      state: selecting ? "done" : "active",
+      detail:
+        tab !== "explore"
+          ? undefined
+          : selecting
+            ? `${plural(selectingIds?.length ?? 0, "File")} Matched`
+            : (summary.label ?? undefined),
+    },
+    {
+      label: "Select files",
+      state: !selecting ? "todo" : picked ? "done" : "active",
+      detail: selecting
+        ? `${plural(selected.size, "Dataset")} Selected${selected.size >= MAX_ADD_FILES ? " (limit)" : ""}`
+        : undefined,
+    },
+    {
+      label: "Add to workspace",
+      state: selecting && picked ? "active" : "todo",
+    },
+  ];
+
   let actionButtons: React.ReactNode;
-  if (selectedDcc && selecting) {
+  if (selectedDcc) {
     actionButtons = (
-      <>
-        <Typography sx={COUNT_SX}>
-          {plural(selected.size, "Dataset")} Selected
-          {selected.size >= MAX_ADD_FILES ? " (limit)" : ""}
-        </Typography>
-        <AddToWorkspaceButton
-          projectId={projectId}
-          selected={selected}
-          tagEdits={tagEdits}
-          onDone={handleAddDone}
-        />
-      </>
-    );
-  } else if (selectedDcc) {
-    actionButtons = (
-      <>
-        {/* Kept when empty: it pushes the button to the right. */}
-        <Typography sx={COUNT_SX}>{summary.label}</Typography>
-        <Button
-          variant="contained"
-          disabled={!summary.canContinue}
-          onClick={() => setSelectingIds(exploreFileIds)}
-          sx={{ padding: "12px 16px", borderRadius: "8px" }}
+      <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
+        {!selecting && summary.warning && (
+          <Typography sx={WARNING_SX}>{summary.warning}</Typography>
+        )}
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          spacing={8}
         >
-          Continue to Select Files
-        </Button>
-      </>
+          <LibraryStepper steps={steps} />
+          {selecting ? (
+            <AddToWorkspaceButton
+              projectId={projectId}
+              selected={selected}
+              tagEdits={tagEdits}
+              onDone={handleAddDone}
+            />
+          ) : (
+            <Button
+              variant="contained"
+              disabled={!summary.canContinue}
+              onClick={() => setSelectingIds(exploreFileIds)}
+              sx={{ padding: "12px 16px", borderRadius: "8px", flexShrink: 0 }}
+            >
+              Continue to Select Files
+            </Button>
+          )}
+        </Stack>
+      </Stack>
     );
   }
 
@@ -1235,17 +1270,9 @@ export default function BrowseLibraryButton({
       // The chat's inputs cancel edits with Escape without stopping it, and
       // closing throws away the conversation, from either tab.
       disableEscapeKeyDown={!!selectedDcc && exploreOpened}
-      closeButtonProps={
-        selectedDcc
-          ? { sx: { display: "none" } }
-          : // Closes the dialog like other dialogs' Done, so it stays black.
-            {
-              sx: {
-                bgcolor: "common.black",
-                "&:hover": { bgcolor: "common.black" },
-              },
-            }
-      }
+      // A library draws its own header: its name and a close button.
+      hideHeader={!!selectedDcc}
+      closeButtonProps={selectedDcc ? { sx: { display: "none" } } : undefined}
       actionButtons={actionButtons}
       buttonProps={{
         startIcon: <Database size={20} />,
@@ -1326,7 +1353,9 @@ export default function BrowseLibraryButton({
             open={pendingLeave !== null}
             onClose={() => setPendingLeave(null)}
           >
-            <DialogTitle>Leave this library?</DialogTitle>
+            <DialogHeader size="small" onClose={() => setPendingLeave(null)}>
+              Leave this library?
+            </DialogHeader>
             <DialogContent>
               <DialogContentText>
                 Your Explore conversation and charts will be lost.

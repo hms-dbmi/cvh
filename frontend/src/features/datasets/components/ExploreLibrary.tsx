@@ -31,6 +31,7 @@ import type { DccType } from "../../../../cfdb-types";
 import { suggestedSetTag } from "../libraryTags";
 import {
   DatasetRow,
+  FILE_TABLE_SX,
   FileTableHead,
   MAX_ADD_FILES,
   nextSort,
@@ -47,13 +48,15 @@ const noop = () => {};
 // The bottom bar while finding files: how many the filters leave, and whether
 // that's few enough to pick from. Nothing to say until a filter reaches Files.
 export function exploreSummary(fileIds: string[] | null) {
-  if (fileIds === null) return { label: null, canContinue: false };
+  if (fileIds === null)
+    return { label: null, warning: null, canContinue: false };
   const matched = fileIds.length;
   return {
-    label:
+    label: `${plural(matched, "File")} Matched`,
+    warning:
       matched > MAX_ADD_FILES
-        ? `${plural(matched, "File")} Matched · Filter to ${MAX_ADD_FILES} or fewer to select files`
-        : `${plural(matched, "File")} Matched`,
+        ? `Too many files to review. Filter to ${MAX_ADD_FILES} or fewer to select files to add to a workspace.`
+        : null,
     canContinue: matched > 0 && matched <= MAX_ADD_FILES,
   };
 }
@@ -90,7 +93,7 @@ export default function ExploreLibrary({
   const { data: usage, error: usageError } = useYacUsage(approved);
   const { data: token, error: tokenError } = useYacToken(approved);
   const signIn = useYacSignIn();
-  const aiContent = useAiUsageContent();
+  const aiContent = useAiUsageContent("explore");
 
   // Not approved, a sign-in or usage problem, or near the monthly limit: the
   // profile's banner says what's going on and what to do.
@@ -279,7 +282,7 @@ export function ExploreFileTable({
       />
       {/* Never shorter than a few rows; very short windows scroll instead. */}
       <TableContainer sx={{ flex: 1, minHeight: 240, overflow: "auto" }}>
-        <Table size="small" stickyHeader sx={{ minWidth: 1200 }}>
+        <Table size="small" stickyHeader sx={FILE_TABLE_SX}>
           <FileTableHead
             selectableCount={selectable.size}
             selectedCount={selected.size}

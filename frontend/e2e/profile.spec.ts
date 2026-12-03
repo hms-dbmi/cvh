@@ -45,6 +45,8 @@ test("updating the name fires PUT /api/user", async ({ page }) => {
 test("requesting AI access fires POST /api/yac/access", async ({ page }) => {
   await gotoProfile(page);
   await expect(aiUsage(page).getByText("Not Enabled")).toBeVisible();
+  // Info here; the Explore tab shows the same banner as a warning.
+  await expect(aiUsage(page).locator(".MuiAlert-outlinedInfo")).toBeVisible();
   await aiUsage(page).getByRole("button", { name: "Request Access" }).click();
 
   await expect

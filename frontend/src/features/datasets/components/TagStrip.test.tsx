@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -95,6 +95,21 @@ describe("TagStrip", () => {
   beforeEach(() => {
     latest = EMPTY_TAG_EDITS;
     latestFiles = files;
+  });
+
+  it("collapses to its title", async () => {
+    render(<Strip />);
+    const header = screen.getByRole("button", { name: "Tags" });
+    expect(header).toHaveAttribute("aria-expanded", "true");
+
+    await userEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    // Hidden once closed, so out of the accessibility tree.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: /^biosample ·/ }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it("says what it's for before anything is selected", () => {
@@ -227,7 +242,7 @@ describe("TagStrip", () => {
     await addOwnTag();
     await userEvent.type(within(editor()).getByLabelText("Title"), "assay");
     await userEvent.click(
-      within(editor()).getByRole("button", { name: "Edit the assay tag" }),
+      within(editor()).getByRole("button", { name: "Edit Assay Tag" }),
     );
 
     expect(within(editor()).getByText("Edit Tag")).toBeVisible();

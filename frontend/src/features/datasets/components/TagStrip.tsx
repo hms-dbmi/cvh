@@ -1,15 +1,23 @@
-import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
+import Collapse from "@mui/material/Collapse";
 import Divider from "@mui/material/Divider";
 import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { CaretDown, CaretRight, Plus, Tag } from "@phosphor-icons/react";
+import {
+  CaretDown,
+  CaretRight,
+  CaretUp,
+  Plus,
+  Tag,
+} from "@phosphor-icons/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { type CfdbFile, getDccShortName } from "../../../api/cfdb";
+import Banner, { BANNER_COLORS } from "../../../components/Banner";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import plural from "../../../utils/plural";
 import {
@@ -187,24 +195,36 @@ export default function TagStrip({
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const buttonId = useId();
+  const contentId = useId();
+  // Collapsible like the Quick Dataset ID Lookup, to give the table room.
+  const [open, setOpen] = useState(true);
+  const header = (
+    <StripHeader
+      open={open}
+      onToggle={() => setOpen((v) => !v)}
+      contentId={contentId}
+    />
+  );
   const loading = useLibraryFieldFetch(files, tagging);
   // Shown before anything is selected, so selecting the first dataset fills
   // the strip in place instead of pushing the table down.
   if (files.length === 0) {
     return (
-      <Stack spacing={1} sx={STRIP_SX}>
-        <StripTitle>Tags</StripTitle>
-        <Typography
-          sx={{
-            fontSize: 13,
-            color: "grey.800",
-            minHeight: ROW_HEIGHT,
-            display: "flex",
-            alignItems: "center",
-          }}
-        >
-          Select datasets to see and edit their tags.
-        </Typography>
+      <Stack sx={STRIP_SX}>
+        {header}
+        <Collapse in={open} id={contentId} sx={CONTENT_SX}>
+          <Typography
+            sx={{
+              fontSize: 13,
+              color: "grey.800",
+              minHeight: ROW_HEIGHT,
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            Select datasets to see and edit their tags.
+          </Typography>
+        </Collapse>
       </Stack>
     );
   }
@@ -257,12 +277,18 @@ export default function TagStrip({
       on: valueEditFor(edit, source)?.on ?? true,
       tag: valueEditFor(edit, source)?.tag ?? source,
     }));
+    const shown = new Set(rows.map((row) => row.source));
+    const hiddenEdits = Object.entries(edit.values).some(
+      ([source, value]) =>
+        !shown.has(source) && (!value.on || value.tag !== source),
+    );
     editor = (
       <LibraryTagEditor
         key={`library-${libraryKey}`}
         libraryKey={libraryKey}
         sourceName={source}
         initial={{ key: edit.key, on: edit.on, rows }}
+        hiddenEdits={hiddenEdits}
         appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
         onDone={(result) => {
@@ -300,7 +326,6 @@ export default function TagStrip({
         key={`custom-${index}`}
         initial={existing ?? newTag}
         isNew={!existing}
-        fileCount={files.length}
         appliedKeys={appliedKeys(files, edits, index)}
         workspaceTags={workspaceTags}
         libraryKeyFor={libraryKeyFor}
@@ -327,111 +352,125 @@ export default function TagStrip({
   }
 
   return (
-    <Stack spacing={1} sx={STRIP_SX}>
-      <StripTitle>
-        Tags for the {plural(files.length, "selected dataset")}
-      </StripTitle>
-      <Stack
-        direction="row"
-        flexWrap="wrap"
-        gap={1}
-        alignItems="center"
-        sx={{ minHeight: ROW_HEIGHT }}
-      >
-        {libraryKeys.map(({ key, count, edit }) => (
-          <KeyEntry
-            key={key}
-            name={edit.key}
-            detail={loading.includes(key) ? "loading…" : plural(count, "value")}
-            disabled={loading.includes(key)}
-            on={edit.on}
-            onToggle={() => setLibrary(key, { ...edit, on: !edit.on })}
-            onOpen={() => setEditing({ kind: "library", key })}
-          />
-        ))}
-        {edits.custom.map((custom, index) => (
-          <KeyEntry
-            // Custom tags have no id; their place in the list is stable.
-            // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            key={index}
-            name={custom.key}
-            detail={custom.tag}
-            on={custom.on}
-            onToggle={() =>
-              setCustom(
-                edits.custom.map((c, i) =>
-                  i === index ? { ...c, on: !c.on } : c,
-                ),
-              )
-            }
-            onOpen={() => setEditing({ kind: "custom", index })}
-          />
-        ))}
-        <Button
-          size="small"
-          startIcon={<Plus size={14} />}
-          endIcon={<CaretDown size={12} />}
-          id={buttonId}
-          aria-haspopup="menu"
-          aria-controls={menuAnchor ? menuId : undefined}
-          aria-expanded={menuAnchor !== null}
-          onClick={(e) => setMenuAnchor(e.currentTarget)}
-          sx={{
-            border: "1px dashed",
-            borderRadius: "16px",
-            px: 1.5,
-            textTransform: "none",
-          }}
+    // No spacing on this Stack: a closed collapse would keep its gap.
+    <Stack sx={STRIP_SX}>
+      {header}
+      <Collapse in={open} id={contentId} sx={CONTENT_SX}>
+        <Stack
+          direction="row"
+          flexWrap="wrap"
+          gap={1}
+          alignItems="center"
+          sx={{ minHeight: ROW_HEIGHT }}
         >
-          Add Tag
-        </Button>
-        <Menu
-          id={menuId}
-          anchorEl={menuAnchor}
-          open={menuAnchor !== null}
-          onClose={closeMenu}
-          MenuListProps={{ "aria-labelledby": buttonId }}
-        >
-          {pickable.length > 0 && (
-            // A heading for the items below, not an item itself.
-            <ListSubheader role="presentation" sx={{ lineHeight: "32px" }}>
-              From {source} metadata
-            </ListSubheader>
-          )}
-          {pickable.map((field) => (
+          {libraryKeys.map(({ key, count, edit }) => (
+            <KeyEntry
+              key={key}
+              name={edit.key}
+              detail={
+                loading.includes(key) ? "loading…" : plural(count, "value")
+              }
+              disabled={loading.includes(key)}
+              on={edit.on}
+              onToggle={() => setLibrary(key, { ...edit, on: !edit.on })}
+              onOpen={() => setEditing({ kind: "library", key })}
+            />
+          ))}
+          {edits.custom.map((custom, index) => (
+            <KeyEntry
+              // Custom tags have no id; their place in the list is stable.
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above
+              key={index}
+              name={custom.key}
+              detail={custom.tag}
+              on={custom.on}
+              onToggle={() =>
+                setCustom(
+                  edits.custom.map((c, i) =>
+                    i === index ? { ...c, on: !c.on } : c,
+                  ),
+                )
+              }
+              onOpen={() => setEditing({ kind: "custom", index })}
+            />
+          ))}
+          <Button
+            size="small"
+            startIcon={<Plus size={14} />}
+            endIcon={<CaretDown size={12} />}
+            id={buttonId}
+            aria-haspopup="menu"
+            aria-controls={menuAnchor ? menuId : undefined}
+            aria-expanded={menuAnchor !== null}
+            onClick={(e) => setMenuAnchor(e.currentTarget)}
+            sx={{
+              border: "1px dashed",
+              borderRadius: "16px",
+              px: 1.5,
+              textTransform: "none",
+            }}
+          >
+            Add Tag
+          </Button>
+          <Menu
+            id={menuId}
+            anchorEl={menuAnchor}
+            open={menuAnchor !== null}
+            onClose={closeMenu}
+            MenuListProps={{ "aria-labelledby": buttonId }}
+          >
+            {pickable.length > 0 && (
+              // A heading for the items below, not an item itself.
+              <ListSubheader role="presentation" sx={{ lineHeight: "32px" }}>
+                From {source} metadata
+              </ListSubheader>
+            )}
+            {pickable.map((field) => (
+              <MenuItem
+                key={field.key}
+                onClick={() => {
+                  // Fetched for the selected files once picked.
+                  setLibrary(field.key, {
+                    key: field.key,
+                    on: true,
+                    values: {},
+                  });
+                  closeMenu();
+                }}
+              >
+                {field.key}
+              </MenuItem>
+            ))}
+            {pickable.length > 0 && <Divider />}
             <MenuItem
-              key={field.key}
               onClick={() => {
-                // Fetched for the selected files once picked.
-                setLibrary(field.key, { key: field.key, on: true, values: {} });
+                setEditing({ kind: "new" });
                 closeMenu();
               }}
             >
-              {field.key}
+              Your own tag…
             </MenuItem>
-          ))}
-          {pickable.length > 0 && <Divider />}
-          <MenuItem
-            onClick={() => {
-              setEditing({ kind: "new" });
-              closeMenu();
-            }}
-          >
-            Your own tag…
-          </MenuItem>
-        </Menu>
-      </Stack>
+          </Menu>
+        </Stack>
+      </Collapse>
+      {/* Outside the collapse: a clash matters even with the tags hidden. */}
       {repeated.length > 0 && (
-        <Alert severity="warning" sx={{ py: 0 }}>
-          Each dataset would get two tags titled{" "}
-          {repeated.map((key, i) => (
-            <span key={key}>
-              {i > 0 && ", "}
-              <b>{key}</b>
-            </span>
-          ))}
-          . Rename or untick one.
-        </Alert>
+        <Box sx={{ mt: 1 }}>
+          <Banner
+            severity="warning"
+            color={BANNER_COLORS.libraryWarning}
+            title="Duplicate Tag Title"
+          >
+            Each dataset would get two tags titled{" "}
+            {repeated.map((key, i) => (
+              <span key={key}>
+                {i > 0 && ", "}
+                <b>{key}</b>
+              </span>
+            ))}
+            . Rename or untick one.
+          </Banner>
+        </Box>
       )}
       {editor}
     </Stack>
@@ -442,19 +481,52 @@ const STRIP_SX = {
   border: "1px solid",
   borderColor: "grey.300",
   borderRadius: "8px",
-  bgcolor: "grey.50",
+  bgcolor: "grey.100",
   px: 2,
   py: 1.5,
 } as const;
 
+// The gap under the header, inside the collapse so it closes with it.
+const CONTENT_SX = { "& .MuiCollapse-wrapperInner": { pt: 1 } } as const;
+
 // A row of tags, and the empty state's text, take the same height.
 const ROW_HEIGHT = 34;
 
-function StripTitle({ children }: { children: React.ReactNode }) {
+function StripHeader({
+  open,
+  onToggle,
+  contentId,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  contentId: string;
+}) {
   return (
-    <Stack direction="row" spacing={1} alignItems="center">
+    <Stack
+      component="button"
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={contentId}
+      direction="row"
+      alignItems="center"
+      spacing={1}
+      sx={{
+        width: "100%",
+        background: "none",
+        border: "none",
+        p: 0,
+        cursor: "pointer",
+        color: "inherit",
+      }}
+    >
       <Tag size={18} aria-hidden />
-      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{children}</Typography>
+      <Typography
+        sx={{ fontSize: 14, fontWeight: 600, flex: 1, textAlign: "left" }}
+      >
+        Tags
+      </Typography>
+      {open ? <CaretUp size={20} /> : <CaretDown size={20} />}
     </Stack>
   );
 }

@@ -1,5 +1,3 @@
-import Alert, { type AlertProps } from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -11,12 +9,12 @@ import {
   Clock,
   CursorClick,
   Gauge,
-  Info,
   Prohibit,
   Warning,
 } from "@phosphor-icons/react";
 import { format, parseISO } from "date-fns";
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+import SharedBanner, { BANNER_COLORS } from "../../../components/Banner";
 import {
   useGetYacAccess,
   useRequestYacAccess,
@@ -34,12 +32,12 @@ export const LABEL_SX = { fontWeight: 500, textTransform: "none" } as const;
 export const NEAR_LIMIT_PERCENT = 85;
 
 const COLORS = {
-  info: "#3B73E0",
-  warning: "#E18240",
+  ...BANNER_COLORS,
   success: "#2E9E5B",
   neutral: "#DBE1E4",
   neutralText: "#3A4247",
   bodyText: "#19305E",
+  plainText: "#212121",
 };
 
 function ContactUs({ children = "Contact us" }: { children?: ReactNode }) {
@@ -80,41 +78,9 @@ function StatusChip({
   );
 }
 
-function Banner({
-  severity,
-  title,
-  children,
-  action,
-}: {
-  severity: "info" | "warning";
-  title: ReactNode;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  const color = COLORS[severity];
-  const icon: AlertProps["icon"] =
-    severity === "info" ? <Info size={20} /> : <Warning size={20} />;
-  return (
-    <Alert
-      variant="outlined"
-      severity={severity}
-      icon={icon}
-      sx={{
-        width: "100%",
-        borderRadius: "8px",
-        borderColor: color,
-        backgroundColor: "background.paper",
-        color: COLORS.bodyText,
-        "& .MuiAlert-icon": { color },
-      }}
-    >
-      <AlertTitle sx={{ fontSize: 14, fontWeight: 500, color: "#212121" }}>
-        {title}
-      </AlertTitle>
-      {children}
-      {action && <Stack pt={1}>{action}</Stack>}
-    </Alert>
-  );
+// The profile's banners keep their navy text unless they say otherwise.
+function Banner(props: ComponentProps<typeof SharedBanner>) {
+  return <SharedBanner textColor={COLORS.bodyText} {...props} />;
 }
 
 const bannerButtonSx = {
@@ -281,7 +247,10 @@ function approvedContent(
 }
 
 // Also used by the Data Library's Explore tab, which shows the same banners.
-export function useAiUsageContent() {
+// There, not having access blocks the tab, so it's a warning, not info, with
+// the status chip the profile shows beside its heading.
+export function useAiUsageContent(where: "profile" | "explore" = "profile") {
+  const explore = where === "explore";
   const { data: access, isError } = useGetYacAccess();
   const { mutate, isPending } = useRequestYacAccess();
   // Set up on every render, but only fetches for approved users.
@@ -313,7 +282,10 @@ export function useAiUsageContent() {
         chip: notEnabled,
         body: (
           <Banner
-            severity="info"
+            severity={explore ? "warning" : "info"}
+            color={explore ? COLORS.libraryWarning : undefined}
+            chip={explore ? notEnabled : undefined}
+            textColor={COLORS.plainText}
             title="AI features aren’t enabled for your account."
             action={
               <Button

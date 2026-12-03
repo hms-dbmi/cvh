@@ -7,7 +7,6 @@ describe("CustomTagEditor", () => {
     const props = {
       initial: { key: "", tag: "" },
       isNew: true,
-      fileCount: 3,
       appliedKeys: new Set(["assay", "set"]),
       workspaceTags: [
         { key: "Condition", tag: "untreated" },
@@ -30,7 +29,7 @@ describe("CustomTagEditor", () => {
     await userEvent.type(screen.getByLabelText("Title"), " Assay");
     await userEvent.type(screen.getByLabelText("Value"), "x");
 
-    expect(screen.getByText(/each would have two/)).toBeVisible();
+    expect(screen.getByText(/already have a tag titled/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Add Anyway" }));
     expect(props.onDone).toHaveBeenCalledWith({ key: "Assay", tag: "x" });
   });
@@ -40,7 +39,7 @@ describe("CustomTagEditor", () => {
     await userEvent.type(screen.getByLabelText("Title"), "assay");
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Edit the assay tag" }),
+      screen.getByRole("button", { name: "Edit Assay Tag" }),
     );
     expect(props.onEditLibraryKey).toHaveBeenCalledWith("assay");
   });
@@ -81,7 +80,7 @@ describe("CustomTagEditor", () => {
 });
 
 describe("LibraryTagEditor", () => {
-  const renderEditor = () => {
+  const renderEditor = (overrides = {}) => {
     const props = {
       libraryKey: "biosample" as const,
       sourceName: "ENCODE",
@@ -99,12 +98,34 @@ describe("LibraryTagEditor", () => {
           },
         ],
       },
+      hiddenEdits: false,
       onDone: vi.fn(),
       onCancel: vi.fn(),
+      ...overrides,
     };
     render(<LibraryTagEditor {...props} />);
     return props;
   };
+
+  it("can reset only once something differs from the library", async () => {
+    renderEditor();
+    const reset = screen.getByRole("button", {
+      name: "Reset to ENCODE Values",
+    });
+    expect(reset).toBeDisabled();
+
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Apply IMR-90" }),
+    );
+    expect(reset).toBeEnabled();
+  });
+
+  it("can reset edits to values outside the selection", () => {
+    renderEditor({ hiddenEdits: true });
+    expect(
+      screen.getByRole("button", { name: "Reset to ENCODE Values" }),
+    ).toBeEnabled();
+  });
 
   it("warns when renamed to a title the selection already gets", async () => {
     renderEditor();
@@ -112,7 +133,7 @@ describe("LibraryTagEditor", () => {
     await userEvent.clear(title);
     await userEvent.type(title, "Assay");
 
-    expect(screen.getByText(/each would have two/)).toBeVisible();
+    expect(screen.getByText(/already have a tag titled/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Save Anyway" })).toBeEnabled();
   });
 

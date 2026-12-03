@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -6,8 +5,6 @@ import Chip from "@mui/material/Chip";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -16,8 +13,10 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { PencilSimple } from "@phosphor-icons/react";
 import { useState } from "react";
-import plural from "../../../utils/plural";
+import Banner, { BANNER_COLORS } from "../../../components/Banner";
+import DialogHeader from "../../../components/DialogHeader";
 import {
   type LibraryTagKey,
   MAX_KEY_LENGTH,
@@ -33,6 +32,20 @@ export type ValueRow = {
   count: number;
 };
 
+// The duplicate-title warning's button, a white secondary action.
+const EDIT_EXISTING_SX = {
+  alignSelf: "flex-start",
+  bgcolor: "common.white",
+  borderColor: "#CAD5DA",
+  color: "#212121",
+  borderRadius: "8px",
+  px: 1.5,
+  py: 0.75,
+} as const;
+
+const titleCase = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
 const KEY_LIMIT = { htmlInput: { maxLength: MAX_KEY_LENGTH } };
 const VALUE_LIMIT = { htmlInput: { maxLength: MAX_TAG_LENGTH } };
 
@@ -41,6 +54,7 @@ export function LibraryTagEditor({
   libraryKey,
   sourceName,
   initial,
+  hiddenEdits,
   appliedKeys,
   onDone,
   onCancel,
@@ -50,6 +64,8 @@ export function LibraryTagEditor({
   // Where the values come from, e.g. "ENCODE".
   sourceName: string;
   initial: { key: string; on: boolean; rows: ValueRow[] };
+  // Edits to values outside the selection, which Reset clears too.
+  hiddenEdits: boolean;
   // Normalized keys the selection is already tagged with, this one aside.
   appliedKeys: Set<string>;
   // Whether the tag is applied stays the strip's to change. `reset` means
@@ -73,17 +89,34 @@ export function LibraryTagEditor({
     );
   const incomplete =
     !key.trim() || rows.some((row) => row.on && !row.tag.trim());
+  // Nothing to reset when the title and every value are the library's.
+  const atLibraryValues =
+    !hiddenEdits &&
+    key === libraryKey &&
+    rows.every((row) => row.on && row.tag === row.source);
   // Only a tag that's on can give files two with one title.
   const clash = initial.on && appliedKeys.has(normalizeKey(key));
 
   return (
     // Wide enough for values like "plus strand signal of unique reads".
     <Dialog open onClose={onCancel} fullWidth maxWidth="md">
-      <DialogTitle>Edit Tag</DialogTitle>
+      <DialogHeader onClose={onCancel}>Edit Tag</DialogHeader>
       <DialogContent>
         {/* Room above the title field's label, which the dialog title
             would otherwise crowd. */}
         <Stack spacing={2.5} sx={{ pt: 1 }}>
+          {/* At the top, under the dialog's title, where it's seen first. */}
+          {clash && (
+            <Banner
+              severity="warning"
+              color={BANNER_COLORS.libraryWarning}
+              title="Duplicate Tag Title"
+            >
+              Selected datasets already have a tag titled <b>{key.trim()}</b>.
+              You can save this one as a second tag with the same title or enter
+              a different title.
+            </Banner>
+          )}
           <TextField
             label="Title"
             size="small"
@@ -95,12 +128,6 @@ export function LibraryTagEditor({
             slotProps={KEY_LIMIT}
             sx={{ maxWidth: 320 }}
           />
-          {clash && (
-            <Alert severity="warning">
-              These datasets are already tagged with <b>{key.trim()}</b>, so
-              each would have two. Use a different title.
-            </Alert>
-          )}
           <Box
             sx={{
               border: "1px solid",
@@ -176,7 +203,11 @@ export function LibraryTagEditor({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={resetToLibrary} sx={{ mr: "auto" }}>
+        <Button
+          onClick={resetToLibrary}
+          disabled={atLibraryValues}
+          sx={{ mr: "auto" }}
+        >
           Reset to {sourceName} Values
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
@@ -200,7 +231,6 @@ export function LibraryTagEditor({
 export function CustomTagEditor({
   initial,
   isNew,
-  fileCount,
   appliedKeys,
   workspaceTags,
   libraryKeyFor,
@@ -211,7 +241,6 @@ export function CustomTagEditor({
 }: {
   initial: { key: string; tag: string };
   isNew: boolean;
-  fileCount: number;
   // Normalized keys the selection is already tagged with, this tag aside.
   appliedKeys: Set<string>;
   workspaceTags: { key?: string | null; tag: string }[];
@@ -242,12 +271,35 @@ export function CustomTagEditor({
 
   return (
     <Dialog open onClose={onCancel} fullWidth maxWidth="sm">
-      <DialogTitle>{isNew ? "Add Tag" : "Edit Tag"}</DialogTitle>
+      <DialogHeader onClose={onCancel}>
+        {isNew ? "Add Tag" : "Edit Tag"}
+      </DialogHeader>
       <DialogContent>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            Added to the {plural(fileCount, "selected dataset")}.
-          </Typography>
+          {/* At the top, under the dialog's title, where it's seen first. */}
+          {clash && (
+            <Banner
+              severity="warning"
+              color={BANNER_COLORS.libraryWarning}
+              title="Duplicate Tag Title"
+              action={
+                libraryKey && (
+                  <Button
+                    variant="outlined"
+                    startIcon={<PencilSimple size={20} />}
+                    onClick={() => onEditLibraryKey(libraryKey)}
+                    sx={EDIT_EXISTING_SX}
+                  >
+                    Edit {titleCase(key.trim())} Tag
+                  </Button>
+                )
+              }
+            >
+              Selected datasets already have a tag titled <b>{key.trim()}</b>.
+              You can add this one as a second tag with the same title, enter a
+              different title or edit the existing tag.
+            </Banner>
+          )}
           <TextField
             label="Title"
             size="small"
@@ -257,28 +309,8 @@ export function CustomTagEditor({
             slotProps={KEY_LIMIT}
             sx={{ maxWidth: 260 }}
           />
-          {clash && (
-            <Alert severity="warning">
-              These datasets are already tagged with <b>{key.trim()}</b>, so
-              each would have two. Use a different title, or change the existing
-              tag instead.
-              {libraryKey && (
-                <>
-                  {" "}
-                  <Link
-                    component="button"
-                    type="button"
-                    onClick={() => onEditLibraryKey(libraryKey)}
-                    sx={{ verticalAlign: "baseline" }}
-                  >
-                    Edit the {key.trim()} tag
-                  </Link>
-                </>
-              )}
-            </Alert>
-          )}
           {workspaceValues.length > 0 && (
-            <Alert severity="info">
+            <Banner severity="info">
               This workspace already has <b>{key.trim()}</b> tags. Reuse a
               value:
               <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 1 }}>
@@ -292,7 +324,7 @@ export function CustomTagEditor({
                   />
                 ))}
               </Stack>
-            </Alert>
+            </Banner>
           )}
           <TextField
             label="Value"
