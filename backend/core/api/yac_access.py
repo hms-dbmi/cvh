@@ -104,21 +104,37 @@ def remove_yac_role(auth0_user_id: str) -> None:
     _change_role_or_report("DELETE", auth0_user_id)
 
 
+def _slack_text(value: str) -> str:
+    # Slack reads <…> as mentions and links; escape its three control
+    # characters, and keep a name on one line so it can't fake another line.
+    value = " ".join(value.split())
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def notify_slack_of_request(user, host: str) -> None:
     """Tell the team in Slack that someone asked for access. The host tells
     dev from prod. A failure is logged, never shown to the person asking."""
     if not settings.SLACK_YAC_WEBHOOK_URL:
         return
-    name = f"{user.first_name} {user.last_name}".strip()
-    who = f"{name} ({user.email})" if name else user.email
+    name = _slack_text(f"{user.first_name} {user.last_name}")
+    email = _slack_text(user.email) or _slack_text(user.username)
+    who = f"{name} ({email})" if name else email
     try:
         response = requests.post(
             settings.SLACK_YAC_WEBHOOK_URL,
-            json={"text": f"{who} requested AI access on {host}."},
+            json={
+                "text": f"{who} requested AI access on {host}.",
+                "unfurl_links": False,
+                "unfurl_media": False,
+            },
             timeout=5,
         )
         response.raise_for_status()
-    except requests.RequestException:
+    except requests.RequestException as error:
+        # Not the exception itself: its text holds the webhook URL, a secret.
+        status = getattr(error.response, "status_code", None)
         logger.warning(
-            "Slack notification of a YAC access request failed", exc_info=True
+            "Slack notification of a YAC access request failed: %s %s",
+            type(error).__name__,
+            status,
         )
