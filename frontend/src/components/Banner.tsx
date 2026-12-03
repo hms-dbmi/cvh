@@ -74,7 +74,7 @@ export default function Banner({
         </AlertTitle>
       )}
       {children && <div>{children}</div>}
-      {action && <Stack pt={1}>{action}</Stack>}
+      {action && <Stack pt={0.5}>{action}</Stack>}
     </Alert>
   );
 }
