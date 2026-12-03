@@ -349,9 +349,13 @@ const CFDB_DCC_URL_SLUG: Record<string, string> = {
  * derivation matches what the browser would have generated.
  */
 export function getCfdbDccSlug(file: CfdbFile): string {
+  return getDccSlug(file.dcc);
+}
+
+/** The slug for a DCC itself: `4DN_DCIC` → `4dn`, `ENCODE` → `encode`. */
+export function getDccSlug(dcc: { dccAbbreviation: string }): string {
   return (
-    CFDB_DCC_URL_SLUG[file.dcc.dccAbbreviation] ??
-    file.dcc.dccAbbreviation.toLowerCase()
+    CFDB_DCC_URL_SLUG[dcc.dccAbbreviation] ?? dcc.dccAbbreviation.toLowerCase()
   );
 }
 

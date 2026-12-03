@@ -13,8 +13,9 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { format, parseISO } from "date-fns";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
-import SharedBanner, { BANNER_COLORS } from "../../../components/Banner";
+import type { ReactElement, ReactNode } from "react";
+import Banner, { BANNER_COLORS } from "../../../components/Banner";
+import { CVH_DARK_GREY } from "../../../theme";
 import {
   useGetYacAccess,
   useRequestYacAccess,
@@ -35,9 +36,6 @@ const COLORS = {
   ...BANNER_COLORS,
   success: "#2E9E5B",
   neutral: "#DBE1E4",
-  neutralText: "#3A4247",
-  bodyText: "#19305E",
-  plainText: "#212121",
 };
 
 function ContactUs({ children = "Contact us" }: { children?: ReactNode }) {
@@ -70,7 +68,7 @@ function StatusChip({
         fontWeight: 500,
         letterSpacing: "0.55px",
         backgroundColor: color ?? COLORS.neutral,
-        color: color ? "#fff" : COLORS.neutralText,
+        color: color ? "#fff" : CVH_DARK_GREY,
         "& .MuiChip-icon": { m: 0, color: "inherit" },
         "& .MuiChip-label": { pl: 0, pr: 1.25 },
       }}
@@ -78,16 +76,10 @@ function StatusChip({
   );
 }
 
-// The profile's banners keep their navy text unless they say otherwise.
-function Banner(props: ComponentProps<typeof SharedBanner>) {
-  return <SharedBanner textColor={COLORS.bodyText} {...props} />;
-}
-
 const bannerButtonSx = {
   alignSelf: "flex-start",
   borderRadius: "8px",
   px: 1.5,
-  backgroundColor: COLORS.neutralText,
 };
 
 // Whole percent, 0–100, whatever the service sends.
@@ -170,6 +162,8 @@ function approvedContent(
   usage: YacUsage | undefined,
   usageError: Error | null,
   signIn: () => void,
+  // The library's darker warning on the Explore tab.
+  warning: "warning" | "libraryWarning",
 ) {
   if (!usage) {
     return {
@@ -203,7 +197,7 @@ function approvedContent(
       // are tabled. Add it with the backend for them.
       body: (
         <>
-          <Banner severity="warning" title="AI Credit Limit Reached">
+          <Banner severity={warning} title="AI Credit Limit Reached">
             Your credits renew on {renews}. If you need more before then, you
             can request additional credits. Requests are reviewed by us and
             depend on available resources.
@@ -224,7 +218,7 @@ function approvedContent(
       ),
       body: (
         <>
-          <Banner severity="warning" title="AI Credit Near Limit">
+          <Banner severity={warning} title="AI Credit Near Limit">
             You’ve used {percent}% of your credits. Your credits renew on{" "}
             {renews}. If you run out, you can request additional credits
             depending on available resources.
@@ -282,11 +276,13 @@ export function useAiUsageContent(where: "profile" | "explore" = "profile") {
         chip: notEnabled,
         body: (
           <Banner
-            severity={explore ? "warning" : "info"}
-            color={explore ? COLORS.libraryWarning : undefined}
-            chip={explore ? notEnabled : undefined}
-            textColor={COLORS.plainText}
-            title="AI features aren’t enabled for your account."
+            severity={explore ? "libraryWarning" : "info"}
+            title={
+              <>
+                AI features aren’t enabled for your account.
+                {explore && notEnabled}
+              </>
+            }
             action={
               <Button
                 variant="contained"
@@ -337,7 +333,12 @@ export function useAiUsageContent(where: "profile" | "explore" = "profile") {
         ),
       };
     case "approved":
-      return approvedContent(usage, usageError, signIn);
+      return approvedContent(
+        usage,
+        usageError,
+        signIn,
+        explore ? "libraryWarning" : "warning",
+      );
     default:
       // Declined and revoked look the same: no access, contact us.
       return {

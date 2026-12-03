@@ -17,7 +17,6 @@ import { type ChangeEvent, useCallback, useState } from "react";
 import DialogButton from "@/components/DialogButton";
 import { useGetUser } from "@/features/navigation/api/useUser";
 import posthog from "@/posthog";
-import { CVH_DARK_GREY } from "@/theme";
 import type { components } from "@/types/schema";
 import generateAvatarColor from "@/utils/generateAvatarColor";
 import {
@@ -303,10 +302,8 @@ function ProjectSettings({ projectId }: { projectId: string }) {
         title: "Workspace Sharing",
       }}
       buttonProps={{
-        color: "inherit",
+        variant: "contained",
         sx: {
-          backgroundColor: CVH_DARK_GREY,
-          color: "#fff",
           borderRadius: "8px",
           padding: "12px 16px",
         },

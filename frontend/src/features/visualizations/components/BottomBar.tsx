@@ -36,7 +36,7 @@ const MODE_TOOLTIPS: Record<Mode, string> = {
 const tooltipSlotProps = {
   tooltip: {
     sx: {
-      bgcolor: "#3A4247",
+      bgcolor: CVH_DARK_GREY,
       borderRadius: 2,
       p: 1,
       maxWidth: 350,

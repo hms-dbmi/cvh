@@ -3,13 +3,56 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { visuallyHidden } from "@mui/utils";
 import { Check } from "@phosphor-icons/react";
+import { CVH_DARK_GREY } from "../../../theme";
+import plural from "../../../utils/plural";
+import { MAX_ADD_FILES } from "./CfdbFileTable";
+import { exploreSummary } from "./ExploreLibrary";
 
-export type StepState = "done" | "active" | "todo";
-export type LibraryStep = { label: string; state: StepState; detail?: string };
+type StepState = "done" | "active" | "todo";
+type LibraryStep = { label: string; state: StepState; detail: string | null };
 
-const DARK = "#3A4247";
-const TODO = "#8A9EA8";
-const LINE = "#CAD5DA";
+/**
+ * The four steps, the same in both tabs. Browse lists files at once, so
+ * finding them is done there; Explore finds them in the chat, until
+ * Continue copies the matches to select from.
+ */
+export function librarySteps({
+  tab,
+  selectingIds,
+  exploreFileIds,
+  selectedCount,
+}: {
+  tab: "browse" | "explore";
+  selectingIds: string[] | null;
+  exploreFileIds: string[] | null;
+  selectedCount: number;
+}): LibraryStep[] {
+  const selecting = tab === "browse" || selectingIds !== null;
+  const picked = selectedCount > 0;
+  return [
+    { label: "Choose library", state: "done", detail: null },
+    {
+      label: "Find files",
+      state: selecting ? "done" : "active",
+      detail:
+        tab === "explore"
+          ? exploreSummary(selectingIds ?? exploreFileIds).label
+          : null,
+    },
+    {
+      label: "Select files",
+      state: !selecting ? "todo" : picked ? "done" : "active",
+      detail: selecting
+        ? `${plural(selectedCount, "Dataset")} Selected${selectedCount >= MAX_ADD_FILES ? " (limit)" : ""}`
+        : null,
+    },
+    {
+      label: "Add to workspace",
+      state: selecting && picked ? "active" : "todo",
+      detail: null,
+    },
+  ];
+}
 
 const CAPTION_SX = {
   fontSize: 11,
@@ -60,7 +103,7 @@ export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
                 height: 24,
                 flexShrink: 0,
                 borderRadius: "12px",
-                bgcolor: reached ? DARK : TODO,
+                bgcolor: reached ? CVH_DARK_GREY : "grey.400",
                 color: "common.white",
                 display: "flex",
                 alignItems: "center",
@@ -86,7 +129,7 @@ export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
                   height: 24,
                   display: "flex",
                   alignItems: "center",
-                  color: reached ? DARK : TODO,
+                  color: reached ? CVH_DARK_GREY : "grey.400",
                 }}
               >
                 {step.label}
@@ -114,7 +157,7 @@ export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
                   sx={{
                     flex: 1,
                     height: "1px",
-                    bgcolor: step.state === "done" ? DARK : LINE,
+                    bgcolor: step.state === "done" ? CVH_DARK_GREY : "divider",
                   }}
                 />
               </Box>

@@ -3,8 +3,10 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem, { type MenuItemProps } from "@mui/material/MenuItem";
 import { type Theme, ThemeProvider } from "@mui/material/styles";
+import { visuallyHidden } from "@mui/utils";
 import {
   type FormEvent,
   type PropsWithChildren,
@@ -131,9 +133,11 @@ export default function DialogButton({
         },
       }}
     >
-      <DialogHeader onClose={handleClose} hidden={hideHeader}>
-        {text.title}
-      </DialogHeader>
+      {hideHeader ? (
+        <DialogTitle sx={visuallyHidden}>{text.title}</DialogTitle>
+      ) : (
+        <DialogHeader onClose={handleClose}>{text.title}</DialogHeader>
+      )}
       <DialogContent>
         {text.description && (
           <DialogContentText>{text.description}</DialogContentText>

@@ -1,5 +1,6 @@
 import Box from "@mui/material/Box";
 import Button, { type ButtonProps } from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -62,6 +63,7 @@ import {
   getCfdbDccSlug,
   getDccAccessionExample,
   getDccShortName,
+  getDccSlug,
   isBrowseLibraryProcessableType,
   isBrowseLibraryReadyType,
   isCfdbFileSupported,
@@ -71,6 +73,7 @@ import {
   useCfdbDccs,
   useCfdbFileLookup,
 } from "../../../api/cfdb";
+import { BANNER_COLORS } from "../../../components/Banner";
 import DialogButton from "../../../components/DialogButton";
 import DialogHeader from "../../../components/DialogHeader";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
@@ -98,66 +101,70 @@ import {
   toggleAllInView,
 } from "./CfdbFileTable";
 import ExploreLibrary, { exploreSummary } from "./ExploreLibrary";
-import LibraryStepper, { type LibraryStep } from "./LibraryStepper";
+import LibraryStepper, { librarySteps } from "./LibraryStepper";
 import TagStrip, { type Tagging } from "./TagStrip";
 
+// Each library's logo, on the images CDN as `dcc-logos/<slug>.webp`.
+const dccLogoUrl = (dcc: DccType) =>
+  import.meta.env.VITE_CLOUDFRONT_URL
+    ? `${import.meta.env.VITE_CLOUDFRONT_URL}/dcc-logos/${getDccSlug(dcc)}.webp`
+    : null;
+
 function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
+  // A library without a logo yet shows a plain icon instead.
+  const [logoFailed, setLogoFailed] = useState(false);
+  const logo = logoFailed ? null : dccLogoUrl(dcc);
   return (
-    <Box
+    <ButtonBase
       onClick={onClick}
       sx={{
+        width: "100%",
+        textAlign: "left",
         border: "1px solid #CAD5DA",
         borderRadius: "4px",
         overflow: "hidden",
-        height: 284,
+        height: 300,
         display: "flex",
         flexDirection: "column",
-        cursor: "pointer",
-        "&:hover": {
-          borderColor: "black",
-        },
+        alignItems: "stretch",
+        "&:hover, &.Mui-focusVisible": { borderColor: "#212121" },
       }}
     >
       <Box
         sx={{
-          bgcolor: "#657681",
-          height: 180,
+          height: 181,
           flexShrink: 0,
+          borderBottom: "1px solid #CAD5DA",
           display: "flex",
-          alignItems: "flex-end",
-          justifyContent: "flex-end",
-          p: 1.5,
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Database size={24} color="white" />
-          <Typography
-            variant="caption"
-            sx={{
-              color: "white",
-              fontSize: 12,
-              fontWeight: 500,
-              letterSpacing: "0.1px",
-              lineHeight: "20px",
-            }}
-          >
-            Datasets
-          </Typography>
-        </Stack>
+        {logo ? (
+          <Box
+            component="img"
+            src={logo}
+            alt=""
+            onError={() => setLogoFailed(true)}
+            sx={{ width: 238, height: 132, objectFit: "contain" }}
+          />
+        ) : (
+          <Database size={48} color="#8A9EA8" aria-hidden />
+        )}
       </Box>
-      <Stack sx={{ p: 1.5, flex: 1 }} spacing={0.75}>
+      <Stack sx={{ p: 1.5, flex: 1, minHeight: 0 }} spacing={1}>
         <Stack
           direction="row"
           alignItems="center"
           justifyContent="space-between"
         >
           <Typography
-            variant="h5"
             sx={{
               fontSize: 16,
               fontWeight: 500,
               lineHeight: "24px",
-              letterSpacing: "0.15px",
+              letterSpacing: "0.16px",
+              color: "#212121",
             }}
           >
             {dcc.dccName}
@@ -167,11 +174,10 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
         {dcc.dccDescription && (
           <Typography
             sx={{
-              fontSize: 12,
-              fontWeight: 400,
-              lineHeight: "16px",
-              letterSpacing: "0.4px",
-              color: "#010101",
+              fontSize: 14,
+              lineHeight: "20px",
+              letterSpacing: "0.25px",
+              color: "#212121",
               overflow: "hidden",
               display: "-webkit-box",
               WebkitLineClamp: 3,
@@ -182,7 +188,7 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
           </Typography>
         )}
       </Stack>
-    </Box>
+    </ButtonBase>
   );
 }
 
@@ -1098,13 +1104,13 @@ function LibraryHeader({
   );
 }
 
-// The design's warning orange, for the bar's "too many files" line.
+// The library's warning colour, for the bar's "too many files" line.
 const WARNING_SX = {
   fontSize: 11,
   fontWeight: 500,
   lineHeight: "16px",
   letterSpacing: "0.55px",
-  color: "#E18240",
+  color: BANNER_COLORS.libraryWarning,
 } as const;
 
 export default function BrowseLibraryButton({
@@ -1191,33 +1197,12 @@ export default function BrowseLibraryButton({
   const selecting = tab === "browse" || selectingIds !== null;
   const summary = exploreSummary(exploreFileIds);
 
-  // The same four steps in both tabs. Browse lists files at once, so
-  // finding them is done there; Explore finds them in the chat.
-  const picked = selected.size > 0;
-  const steps: LibraryStep[] = [
-    { label: "Choose library", state: "done" },
-    {
-      label: "Find files",
-      state: selecting ? "done" : "active",
-      detail:
-        tab !== "explore"
-          ? undefined
-          : selecting
-            ? `${plural(selectingIds?.length ?? 0, "File")} Matched`
-            : (summary.label ?? undefined),
-    },
-    {
-      label: "Select files",
-      state: !selecting ? "todo" : picked ? "done" : "active",
-      detail: selecting
-        ? `${plural(selected.size, "Dataset")} Selected${selected.size >= MAX_ADD_FILES ? " (limit)" : ""}`
-        : undefined,
-    },
-    {
-      label: "Add to workspace",
-      state: selecting && picked ? "active" : "todo",
-    },
-  ];
+  const steps = librarySteps({
+    tab,
+    selectingIds,
+    exploreFileIds,
+    selectedCount: selected.size,
+  });
 
   let actionButtons: React.ReactNode;
   if (selectedDcc) {
@@ -1245,7 +1230,8 @@ export default function BrowseLibraryButton({
               variant="contained"
               disabled={!summary.canContinue}
               onClick={() => setSelectingIds(exploreFileIds)}
-              sx={{ padding: "12px 16px", borderRadius: "8px", flexShrink: 0 }}
+              // Sized like the Add button that takes its place.
+              sx={{ px: 2, py: 1.25, borderRadius: "8px", flexShrink: 0 }}
             >
               Continue to Select Files
             </Button>

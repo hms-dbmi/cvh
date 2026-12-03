@@ -1,4 +1,4 @@
-import Alert, { type AlertProps } from "@mui/material/Alert";
+import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Stack from "@mui/material/Stack";
 import { Info, Warning } from "@phosphor-icons/react";
@@ -13,39 +13,32 @@ export const BANNER_COLORS = {
 
 /**
  * The designs' inline banner: a white box outlined in the status colour,
- * with its icon, an optional title and status chip, text and actions.
+ * with its icon, an optional title, text and actions.
  */
 export default function Banner({
   severity,
   title,
   children,
   action,
-  chip,
-  color = BANNER_COLORS[severity],
-  textColor = "#212121",
 }: {
-  severity: "info" | "warning";
+  severity: keyof typeof BANNER_COLORS;
   title?: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
-  // A status chip beside the title.
-  chip?: ReactNode;
-  color?: string;
-  textColor?: string;
 }) {
-  const icon: AlertProps["icon"] =
-    severity === "info" ? <Info size={20} /> : <Warning size={20} />;
+  const color = BANNER_COLORS[severity];
+  const info = severity === "info";
   return (
     <Alert
       variant="outlined"
-      severity={severity}
-      icon={icon}
+      severity={info ? "info" : "warning"}
+      icon={info ? <Info size={20} /> : <Warning size={20} />}
       sx={{
         width: "100%",
         borderRadius: "8px",
         borderColor: color,
         backgroundColor: "background.paper",
-        color: textColor,
+        color: "#212121",
         "& .MuiAlert-icon": { color },
       }}
     >
@@ -61,7 +54,6 @@ export default function Banner({
           }}
         >
           {title}
-          {chip}
         </AlertTitle>
       )}
       {children}

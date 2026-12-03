@@ -6,6 +6,7 @@ import MUILink from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { ArrowSquareOut, EnvelopeSimple } from "@phosphor-icons/react";
+import { CVH_DARK_GREY } from "@/theme";
 import PageContainer from "../../../components/PageContainer";
 import { Link } from "../../navigation/components/Links";
 
@@ -33,7 +34,6 @@ interface FooterCategory {
 const ICON_SIZE = 20;
 const ICON_COLOR = "#4E5A63";
 /** `primary/dark` in the design; not yet a palette token. */
-const BUTTON_BG = "#3A4247";
 
 const LOGO_SRC: Record<EntryLogo, string> = {
   // The official Invertocat mark, from GitHub's own Primer octicons.
@@ -196,12 +196,12 @@ function Footer() {
               <Button
                 onClick={() => loginWithRedirect()}
                 sx={{
-                  bgcolor: BUTTON_BG,
+                  bgcolor: CVH_DARK_GREY,
                   color: "common.white",
                   borderRadius: "10px",
                   px: "22px",
                   py: "16px",
-                  "&:hover": { bgcolor: BUTTON_BG, opacity: 0.9 },
+                  "&:hover": { bgcolor: CVH_DARK_GREY, opacity: 0.9 },
                 }}
               >
                 Get Started

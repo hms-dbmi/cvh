@@ -169,7 +169,10 @@ const theme = createTheme({
       styleOverrides: {
         containedPrimary: {
           "--variant-containedBg": CVH_DARK_GREY,
-          "&:hover": { "--variant-containedBg": "#262C30" },
+          // As MUI's own hover: touch screens would keep it after a tap.
+          "@media (hover: hover)": {
+            "&:hover": { "--variant-containedBg": "#262C30" },
+          },
         },
       },
     },
@@ -194,7 +197,10 @@ const theme = createTheme({
           // Direct children only: bars laid out inside the actions, like the
           // library's, size their own buttons.
           "& > .MuiButton-root": { padding: "8px 12px", borderRadius: 8 },
-          "& > .MuiButton-textPrimary": { color: "#212121" },
+          // Less the 1px border, so it lines up with a filled button.
+          "& > .MuiButton-outlined": { padding: "7px 11px" },
+          // Through the variable, so MUI's disabled grey still wins.
+          "& > .MuiButton-textPrimary": { "--variant-textColor": "#212121" },
         },
       },
     },

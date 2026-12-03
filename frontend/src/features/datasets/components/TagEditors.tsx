@@ -15,7 +15,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { PencilSimple } from "@phosphor-icons/react";
 import { useState } from "react";
-import Banner, { BANNER_COLORS } from "../../../components/Banner";
+import Banner from "../../../components/Banner";
 import DialogHeader from "../../../components/DialogHeader";
 import {
   type LibraryTagKey,
@@ -107,11 +107,7 @@ export function LibraryTagEditor({
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           {/* At the top, under the dialog's title, where it's seen first. */}
           {clash && (
-            <Banner
-              severity="warning"
-              color={BANNER_COLORS.libraryWarning}
-              title="Duplicate Tag Title"
-            >
+            <Banner severity="libraryWarning" title="Duplicate Tag Title">
               Selected datasets already have a tag titled <b>{key.trim()}</b>.
               You can save this one as a second tag with the same title or enter
               a different title.
@@ -279,8 +275,7 @@ export function CustomTagEditor({
           {/* At the top, under the dialog's title, where it's seen first. */}
           {clash && (
             <Banner
-              severity="warning"
-              color={BANNER_COLORS.libraryWarning}
+              severity="libraryWarning"
               title="Duplicate Tag Title"
               action={
                 libraryKey && (

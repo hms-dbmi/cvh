@@ -152,7 +152,6 @@ export function FileTableHead({
             color: "#4E5A63",
             whiteSpace: "nowrap",
             overflow: "hidden",
-            textOverflow: "ellipsis",
           },
         }}
       >

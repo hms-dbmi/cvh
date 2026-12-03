@@ -72,12 +72,7 @@ function StartProcessingDialog({
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 3 }}>
-        <Button
-          variant="outlined"
-          onClick={onClose}
-          disabled={isPending}
-          sx={{ padding: "10px 16px", borderRadius: "8px" }}
-        >
+        <Button variant="outlined" onClick={onClose} disabled={isPending}>
           Cancel
         </Button>
         <Button

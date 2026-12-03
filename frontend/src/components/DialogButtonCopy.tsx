@@ -117,7 +117,9 @@ export default function DialogButtonCopy({
         <Button onClick={handleClose}>{text.cancelButton ?? "Cancel"}</Button>
         {actionButtons && actionButtons}
         {isForm && !actionButtons && (
-          <Button type="submit">{text.submitButton ?? "Submit"}</Button>
+          <Button variant="contained" type="submit">
+            {text.submitButton ?? "Submit"}
+          </Button>
         )}
       </DialogActions>
     </Dialog>

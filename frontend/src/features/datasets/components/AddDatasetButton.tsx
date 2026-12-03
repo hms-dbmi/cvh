@@ -37,7 +37,6 @@ import {
 import { z } from "zod";
 import DialogButton from "@/components/DialogButton";
 import posthog from "@/posthog";
-import { CVH_DARK_GREY } from "@/theme";
 import { useCreateDataset } from "../api/useDatasets";
 import {
   VITESSCE_DATA_TYPE_DESCRIPTIONS,
@@ -466,11 +465,7 @@ function DatasetSelectionButton({
   const buttonProps: Partial<ButtonProps> = isSelected
     ? {
         variant: "contained",
-        sx: {
-          color: "#ffffff",
-          backgroundColor: CVH_DARK_GREY,
-          ...sharedSxProps,
-        },
+        sx: sharedSxProps,
       }
     : {
         variant: "outlined",

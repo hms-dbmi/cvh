@@ -173,6 +173,14 @@ describe("TagStrip", () => {
     expect(sent()[0]).toContainEqual({ key: "lab", tag: "Some Lab" });
   });
 
+  it("has nothing to reset until something differs from the library", async () => {
+    render(<Strip />);
+    await openKey("biosample");
+    expect(
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+    ).toBeDisabled();
+  });
+
   it("resets values the selection no longer has, too", async () => {
     render(<Strip />);
     await openKey("biosample");
@@ -188,6 +196,10 @@ describe("TagStrip", () => {
     // Reset with b, the K562 file, out of the selection.
     await userEvent.click(screen.getByRole("button", { name: "Unselect b" }));
     await openKey("biosample");
+    // Nothing in view differs from ENCODE, but the hidden K562 edit does.
+    expect(
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+    ).toBeEnabled();
     await userEvent.click(
       within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     );
