@@ -245,6 +245,8 @@ function approvedContent(
 // the status chip the profile shows beside its heading.
 export function useAiUsageContent(where: "profile" | "explore" = "profile") {
   const explore = where === "explore";
+  // The library's darker warning on the Explore tab.
+  const warning = explore ? "libraryWarning" : "warning";
   const { data: access, isError } = useGetYacAccess();
   const { mutate, isPending } = useRequestYacAccess();
   // Set up on every render, but only fetches for approved users.
@@ -333,18 +335,13 @@ export function useAiUsageContent(where: "profile" | "explore" = "profile") {
         ),
       };
     case "approved":
-      return approvedContent(
-        usage,
-        usageError,
-        signIn,
-        explore ? "libraryWarning" : "warning",
-      );
+      return approvedContent(usage, usageError, signIn, warning);
     default:
       // Declined and revoked look the same: no access, contact us.
       return {
         chip: notEnabled,
         body: (
-          <Banner severity="warning" title="No Access to AI Resources">
+          <Banner severity={warning} title="No Access to AI Resources">
             You have been denied access to the Community Visualization Hub’s AI
             resource. If you believe this to be a mistake,{" "}
             <ContactUs>Contact Us</ContactUs>.

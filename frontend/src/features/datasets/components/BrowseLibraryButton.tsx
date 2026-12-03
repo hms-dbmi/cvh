@@ -117,6 +117,8 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
   return (
     <ButtonBase
       onClick={onClick}
+      // Named by the library alone; the description is read out after.
+      aria-label={dcc.dccName}
       sx={{
         width: "100%",
         textAlign: "left",
@@ -127,7 +129,12 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
         display: "flex",
         flexDirection: "column",
         alignItems: "stretch",
-        "&:hover, &.Mui-focusVisible": { borderColor: "#212121" },
+        "&:hover": { borderColor: "#212121" },
+        "&.Mui-focusVisible": {
+          borderColor: "#212121",
+          outline: "2px solid #212121",
+          outlineOffset: 2,
+        },
       }}
     >
       <Box

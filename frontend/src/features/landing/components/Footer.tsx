@@ -33,7 +33,6 @@ interface FooterCategory {
 
 const ICON_SIZE = 20;
 const ICON_COLOR = "#4E5A63";
-/** `primary/dark` in the design; not yet a palette token. */
 
 const LOGO_SRC: Record<EntryLogo, string> = {
   // The official Invertocat mark, from GitHub's own Primer octicons.
