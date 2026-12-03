@@ -79,7 +79,6 @@ import DialogButton from "../../../components/DialogButton";
 import DialogHeader from "../../../components/DialogHeader";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import type { components } from "../../../types/schema";
-import plural from "../../../utils/plural";
 import { yacConfigured } from "../../profile/api/useYacAccess";
 import { useGetProject } from "../../projects/api/useProjects";
 import {
@@ -102,7 +101,7 @@ import {
   toggleAllInView,
 } from "./CfdbFileTable";
 import ExploreLibrary, { exploreSummary } from "./ExploreLibrary";
-import LibraryStepper, { librarySteps } from "./LibraryStepper";
+import LibraryStepper, { librarySteps, libraryWarning } from "./LibraryStepper";
 import TagStrip, { type Tagging } from "./TagStrip";
 
 // Each library's logo, on the images CDN as `dcc-logos/<slug>.webp`.
@@ -502,7 +501,6 @@ function DccDetailView({
     [selectableFiles],
   );
 
-  const { toastInfo } = useSnackbarActions();
   const atLimit = selected.size >= MAX_ADD_FILES;
 
   const handleToggle = useCallback(
@@ -524,17 +522,13 @@ function DccDetailView({
   );
 
   const handleToggleAll = useCallback(() => {
-    const { next, leftOut } = toggleAllInView(
-      selected,
-      selectableFiles.map((f): [string, CfdbFile] => [f.localId, f]),
+    setSelected(
+      toggleAllInView(
+        selected,
+        selectableFiles.map((f): [string, CfdbFile] => [f.localId, f]),
+      ),
     );
-    setSelected(next);
-    if (leftOut > 0) {
-      toastInfo(
-        `You can add up to ${MAX_ADD_FILES} files at a time; ${plural(leftOut, "file")} ${leftOut === 1 ? "wasn't" : "weren't"} selected.`,
-      );
-    }
-  }, [selectableFiles, selected, setSelected, toastInfo]);
+  }, [selectableFiles, selected, setSelected]);
 
   // The header checkbox shows the rows in view, not picks under other filters.
   const selectedInView = useMemo(
@@ -1115,7 +1109,7 @@ function LibraryHeader({
   );
 }
 
-// The library's warning colour, for the bar's "too many files" line.
+// The library's warning colour, for the bar's warning line.
 const WARNING_SX = {
   fontSize: 11,
   fontWeight: 500,
@@ -1208,20 +1202,20 @@ export default function BrowseLibraryButton({
   const selecting = tab === "browse" || selectingIds !== null;
   const summary = exploreSummary(exploreFileIds);
 
-  const steps = librarySteps({
+  const progress = {
     tab,
     selectingIds,
     exploreFileIds,
     selectedCount: selected.size,
-  });
+  };
+  const steps = librarySteps(progress);
+  const warning = libraryWarning(progress);
 
   let actionButtons: React.ReactNode;
   if (selectedDcc) {
     actionButtons = (
       <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
-        {!selecting && summary.warning && (
-          <Typography sx={WARNING_SX}>{summary.warning}</Typography>
-        )}
+        {warning && <Typography sx={WARNING_SX}>{warning}</Typography>}
         <Stack
           direction="row"
           alignItems="center"

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import LibraryStepper, { librarySteps } from "./LibraryStepper";
+import LibraryStepper, { librarySteps, libraryWarning } from "./LibraryStepper";
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `f${i}`);
 const states = (steps: ReturnType<typeof librarySteps>) =>
@@ -24,7 +24,7 @@ describe("librarySteps", () => {
       selectedCount: 100,
     });
     expect(states(picked)).toEqual(["done", "done", "done", "active"]);
-    expect(picked[2].detail).toBe("100 Datasets Selected (limit)");
+    expect(picked[2].detail).toBe("100 Datasets Selected");
   });
 
   it("finds files in Explore until Continue, then selects", () => {
@@ -47,6 +47,42 @@ describe("librarySteps", () => {
     expect(states(selecting)).toEqual(["done", "done", "done", "active"]);
     // The files copied at Continue, not the chat's latest filter.
     expect(selecting[1].detail).toBe("3 Files Matched");
+  });
+});
+
+describe("libraryWarning", () => {
+  const limit = "You can add up to 100 files at a time.";
+
+  it("asks for more filters while too many files match in Explore", () => {
+    expect(
+      libraryWarning({
+        tab: "explore",
+        selectingIds: null,
+        exploreFileIds: ids(101),
+        selectedCount: 0,
+      }),
+    ).toMatch(/^Too many files to review/);
+  });
+
+  it("says so when Browse reaches the add limit", () => {
+    const browse = { tab: "browse", selectingIds: null, exploreFileIds: null };
+    expect(
+      libraryWarning({ ...browse, tab: "browse", selectedCount: 100 }),
+    ).toBe(limit);
+    expect(
+      libraryWarning({ ...browse, tab: "browse", selectedCount: 99 }),
+    ).toBeNull();
+  });
+
+  it("stays quiet when Explore selects all its files, leaving none out", () => {
+    expect(
+      libraryWarning({
+        tab: "explore",
+        selectingIds: ids(100),
+        exploreFileIds: ids(100),
+        selectedCount: 100,
+      }),
+    ).toBeNull();
   });
 });
 

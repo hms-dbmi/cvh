@@ -47,6 +47,14 @@ describe("CustomTagEditor", () => {
     expect(props.onEditLibraryKey).toHaveBeenCalledWith("assay");
   });
 
+  it("shows only the duplicate warning when the title is taken", async () => {
+    renderEditor({ workspaceTags: [{ key: "assay", tag: "Hi-C" }] });
+    await userEvent.type(screen.getByLabelText("Title"), "assay");
+
+    expect(screen.getByText("Duplicate Tag Title")).toBeVisible();
+    expect(screen.queryByText(/This workspace already has/)).toBeNull();
+  });
+
   it("offers the values the workspace already uses with that title", async () => {
     const props = renderEditor();
     await userEvent.type(screen.getByLabelText("Title"), "CONDITION ");
