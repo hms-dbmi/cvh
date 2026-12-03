@@ -306,7 +306,9 @@ export function CustomTagEditor({
             slotProps={KEY_LIMIT}
             sx={{ maxWidth: 260 }}
           />
-          {workspaceValues.length > 0 && (
+          {/* Not with a duplicate title: it would offer values for a tag
+              the warning above says not to add. */}
+          {!clash && workspaceValues.length > 0 && (
             <Banner severity="info">
               This workspace already has <b>{key.trim()}</b> tags. Reuse a
               value:
