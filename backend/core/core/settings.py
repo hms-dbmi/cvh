@@ -338,6 +338,10 @@ AUTH0_MGMT_CLIENT_ID = env.str("AUTH0_MGMT_CLIENT_ID", default="")
 AUTH0_MGMT_CLIENT_SECRET = env.str("AUTH0_MGMT_CLIENT_SECRET", default="")
 YAC_AUTH0_ROLE_ID = env.str("YAC_AUTH0_ROLE_ID", default="")
 
+# The api service posts to this Slack incoming webhook when someone requests
+# YAC access. Empty means no message. A secret: anyone with it can post.
+SLACK_YAC_WEBHOOK_URL = env.str("SLACK_YAC_WEBHOOK_URL", default="")
+
 if SERVICE_VARIANT == "admin":
     AUTHENTICATION_BACKENDS = ("core.oidc_backend.Auth0AdminOIDCBackend",)
     LOGIN_URL = "/oidc/authenticate/"

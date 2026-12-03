@@ -5,6 +5,7 @@ request. Auth0 is what enforces access: YAC refuses tokens to anyone without
 the role.
 """
 
+import logging
 from urllib.parse import quote
 
 import requests
@@ -12,6 +13,8 @@ from django.conf import settings
 from django.core.cache import cache
 
 TOKEN_CACHE_KEY = "auth0-management-token"
+
+logger = logging.getLogger(__name__)
 
 
 class Auth0ManagementError(Exception):
@@ -99,3 +102,23 @@ def grant_yac_role(auth0_user_id: str) -> None:
 
 def remove_yac_role(auth0_user_id: str) -> None:
     _change_role_or_report("DELETE", auth0_user_id)
+
+
+def notify_slack_of_request(user) -> None:
+    """Tell the team in Slack that someone asked for access. A failure is
+    logged, never shown to the person asking."""
+    if not settings.SLACK_YAC_WEBHOOK_URL:
+        return
+    name = f"{user.first_name} {user.last_name}".strip()
+    who = f"{name} ({user.email})" if name else user.email
+    try:
+        response = requests.post(
+            settings.SLACK_YAC_WEBHOOK_URL,
+            json={"text": f"{who} requested AI access."},
+            timeout=5,
+        )
+        response.raise_for_status()
+    except requests.RequestException:
+        logger.warning(
+            "Slack notification of a YAC access request failed", exc_info=True
+        )

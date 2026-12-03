@@ -4,6 +4,7 @@ from ninja import Router
 from ..auth import Authorized
 from ..models import YacAccessRequest
 from ..schema import ErrorOut, YacAccessOut
+from ..yac_access import notify_slack_of_request
 
 router = Router(tags=["YAC"])
 
@@ -57,4 +58,5 @@ def request_yac_access(request):
             "code": "already_requested",
             "detail": f"Your AI access request is {access.status}.",
         }
+    notify_slack_of_request(request.auth)
     return _out(access)

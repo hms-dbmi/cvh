@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 
 from .cfdb import CfdbDispatchResult, CfdbError, _parse_job_id
 from .models import Dataset
@@ -1054,6 +1054,28 @@ class YacAccessRequestTests(TestCase):
                 self.assertEqual(response.status_code, 409)
                 self.assertEqual(response.json()["code"], "already_requested")
                 self.assertEqual(self._get().json()["status"], status)
+
+    @override_settings(SLACK_YAC_WEBHOOK_URL="https://hooks.slack.test/x")
+    def test_a_new_request_posts_to_slack_once(self):
+        with patch("api.yac_access.requests.post") as post:
+            self._request()
+            self._request()
+
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args, ("https://hooks.slack.test/x",))
+        self.assertIn("a@x.org", post.call_args.kwargs["json"]["text"])
+
+    @override_settings(SLACK_YAC_WEBHOOK_URL="https://hooks.slack.test/x")
+    def test_slack_failure_still_records_the_request(self):
+        import requests
+
+        with patch(
+            "api.yac_access.requests.post", side_effect=requests.ConnectionError
+        ):
+            response = self._request()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "pending")
 
 
 class YacAccessAdminTests(TestCase):
