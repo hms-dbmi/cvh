@@ -5,7 +5,6 @@ import { visuallyHidden } from "@mui/utils";
 import { Check } from "@phosphor-icons/react";
 import { CVH_DARK_GREY } from "../../../theme";
 import plural from "../../../utils/plural";
-import { MAX_ADD_FILES } from "./CfdbFileTable";
 import { exploreSummary } from "./ExploreLibrary";
 
 type StepState = "done" | "active" | "todo";
@@ -42,9 +41,7 @@ export function librarySteps({
     {
       label: "Select files",
       state: !selecting ? "todo" : picked ? "done" : "active",
-      detail: selecting
-        ? `${plural(selectedCount, "Dataset")} Selected${selectedCount >= MAX_ADD_FILES ? " (limit)" : ""}`
-        : null,
+      detail: selecting ? `${plural(selectedCount, "Dataset")} Selected` : null,
     },
     {
       label: "Add to workspace",
@@ -95,7 +92,9 @@ export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
             direction="row"
             spacing={1}
             aria-current={step.state === "active" ? "step" : undefined}
-            sx={{ flex: last ? "0 0 auto" : 1, minWidth: 0 }}
+            // Room for a detail line under every step, so the bar keeps its
+            // height whether or not one shows.
+            sx={{ flex: last ? "0 0 auto" : 1, minWidth: 0, minHeight: 40 }}
           >
             <Box
               sx={{
@@ -122,7 +121,7 @@ export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
                 i + 1
               )}
             </Box>
-            <Stack sx={{ minWidth: 0 }}>
+            <Box sx={{ position: "relative", flexShrink: 0 }}>
               <Typography
                 sx={{
                   ...CAPTION_SX,
@@ -134,14 +133,24 @@ export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
               >
                 {step.label}
               </Typography>
+              {/* Under the label without widening the step, so every
+                  connector starts right after its label. */}
               {step.detail && (
                 <Typography
-                  sx={{ fontSize: 11, color: "#627077", whiteSpace: "nowrap" }}
+                  sx={{
+                    position: "absolute",
+                    top: 24,
+                    left: 0,
+                    fontSize: 11,
+                    lineHeight: "16px",
+                    color: "#627077",
+                    whiteSpace: "nowrap",
+                  }}
                 >
                   {step.detail}
                 </Typography>
               )}
-            </Stack>
+            </Box>
             {!last && (
               <Box
                 aria-hidden

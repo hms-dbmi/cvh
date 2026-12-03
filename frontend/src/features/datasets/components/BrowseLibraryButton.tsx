@@ -79,7 +79,6 @@ import DialogButton from "../../../components/DialogButton";
 import DialogHeader from "../../../components/DialogHeader";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import type { components } from "../../../types/schema";
-import plural from "../../../utils/plural";
 import { yacConfigured } from "../../profile/api/useYacAccess";
 import { useGetProject } from "../../projects/api/useProjects";
 import {
@@ -502,7 +501,6 @@ function DccDetailView({
     [selectableFiles],
   );
 
-  const { toastInfo } = useSnackbarActions();
   const atLimit = selected.size >= MAX_ADD_FILES;
 
   const handleToggle = useCallback(
@@ -524,17 +522,13 @@ function DccDetailView({
   );
 
   const handleToggleAll = useCallback(() => {
-    const { next, leftOut } = toggleAllInView(
-      selected,
-      selectableFiles.map((f): [string, CfdbFile] => [f.localId, f]),
+    setSelected(
+      toggleAllInView(
+        selected,
+        selectableFiles.map((f): [string, CfdbFile] => [f.localId, f]),
+      ),
     );
-    setSelected(next);
-    if (leftOut > 0) {
-      toastInfo(
-        `You can add up to ${MAX_ADD_FILES} files at a time; ${plural(leftOut, "file")} ${leftOut === 1 ? "wasn't" : "weren't"} selected.`,
-      );
-    }
-  }, [selectableFiles, selected, setSelected, toastInfo]);
+  }, [selectableFiles, selected, setSelected]);
 
   // The header checkbox shows the rows in view, not picks under other filters.
   const selectedInView = useMemo(
@@ -1208,6 +1202,15 @@ export default function BrowseLibraryButton({
   const selecting = tab === "browse" || selectingIds !== null;
   const summary = exploreSummary(exploreFileIds);
 
+  // The bar's warning line: too many matches to pick from while finding, or
+  // the add limit reached while selecting.
+  let warning = summary.warning;
+  if (selecting) {
+    warning =
+      selected.size >= MAX_ADD_FILES
+        ? `You can add up to ${MAX_ADD_FILES} files at a time.`
+        : null;
+  }
   const steps = librarySteps({
     tab,
     selectingIds,
@@ -1219,9 +1222,7 @@ export default function BrowseLibraryButton({
   if (selectedDcc) {
     actionButtons = (
       <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
-        {!selecting && summary.warning && (
-          <Typography sx={WARNING_SX}>{summary.warning}</Typography>
-        )}
+        {warning && <Typography sx={WARNING_SX}>{warning}</Typography>}
         <Stack
           direction="row"
           alignItems="center"

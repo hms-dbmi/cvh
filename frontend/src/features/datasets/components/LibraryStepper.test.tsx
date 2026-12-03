@@ -24,7 +24,7 @@ describe("librarySteps", () => {
       selectedCount: 100,
     });
     expect(states(picked)).toEqual(["done", "done", "done", "active"]);
-    expect(picked[2].detail).toBe("100 Datasets Selected (limit)");
+    expect(picked[2].detail).toBe("100 Datasets Selected");
   });
 
   it("finds files in Explore until Continue, then selects", () => {

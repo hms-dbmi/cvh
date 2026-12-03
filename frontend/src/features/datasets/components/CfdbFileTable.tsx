@@ -32,29 +32,25 @@ export type SelectedFiles = Map<string, CfdbFile>;
  * The header checkbox acts on the rows in view. With every row in view
  * ticked, or no room left under the limit, it unticks them; otherwise it
  * ticks them up to the limit, keeping earlier picks (including ones hidden
- * by a filter). `leftOut` counts rows in view that didn't fit.
+ * by a filter).
  */
 export function toggleAllInView<T>(
   selected: Map<string, T>,
   inView: [string, T][],
   max = MAX_ADD_FILES,
-): { next: Map<string, T>; leftOut: number } {
+): Map<string, T> {
   const next = new Map(selected);
   const allTicked =
     inView.length > 0 && inView.every(([id]) => selected.has(id));
   if (allTicked || selected.size >= max) {
     for (const [id] of inView) next.delete(id);
-    // At the limit with none in view ticked, say why nothing was added.
-    const noneTicked = !inView.some(([id]) => selected.has(id));
-    return { next, leftOut: noneTicked ? inView.length : 0 };
+    return next;
   }
-  let leftOut = 0;
   for (const [id, item] of inView) {
-    if (next.has(id)) continue;
-    if (next.size < max) next.set(id, item);
-    else leftOut += 1;
+    if (next.size >= max) break;
+    next.set(id, item);
   }
-  return { next, leftOut };
+  return next;
 }
 
 // The columns a file list can be sorted by, reading what their cells show.
@@ -119,6 +115,9 @@ const DESCRIPTION_WIDTH = 340;
 // For the <Table> both file lists use: wider than the dialog, so it scrolls.
 export const FILE_TABLE_SX = {
   tableLayout: "fixed",
+  // Widths include the cells' padding, so the columns add up to the table's
+  // width.
+  "& th, & td": { boxSizing: "border-box" },
   minWidth:
     CHECKBOX_WIDTH +
     SORT_COLUMNS.reduce((sum, [, , width]) => sum + width, 0) +
@@ -151,11 +150,11 @@ export function FileTableHead({
             textTransform: "uppercase",
             color: "#4E5A63",
             whiteSpace: "nowrap",
-            overflow: "hidden",
           },
         }}
       >
-        <TableCell padding="checkbox" sx={{ width: CHECKBOX_WIDTH }}>
+        {/* Inline: MUI's padding="checkbox" rule (width 24px) outranks sx. */}
+        <TableCell padding="checkbox" style={{ width: CHECKBOX_WIDTH }}>
           <Checkbox
             size="small"
             disabled={selectableCount === 0}
