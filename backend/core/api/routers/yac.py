@@ -58,5 +58,5 @@ def request_yac_access(request):
             "code": "already_requested",
             "detail": f"Your AI access request is {access.status}.",
         }
-    notify_slack_of_request(request.auth)
+    notify_slack_of_request(request.auth, request.get_host())
     return _out(access)

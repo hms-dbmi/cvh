@@ -104,9 +104,9 @@ def remove_yac_role(auth0_user_id: str) -> None:
     _change_role_or_report("DELETE", auth0_user_id)
 
 
-def notify_slack_of_request(user) -> None:
-    """Tell the team in Slack that someone asked for access. A failure is
-    logged, never shown to the person asking."""
+def notify_slack_of_request(user, host: str) -> None:
+    """Tell the team in Slack that someone asked for access. The host tells
+    dev from prod. A failure is logged, never shown to the person asking."""
     if not settings.SLACK_YAC_WEBHOOK_URL:
         return
     name = f"{user.first_name} {user.last_name}".strip()
@@ -114,7 +114,7 @@ def notify_slack_of_request(user) -> None:
     try:
         response = requests.post(
             settings.SLACK_YAC_WEBHOOK_URL,
-            json={"text": f"{who} requested AI access."},
+            json={"text": f"{who} requested AI access on {host}."},
             timeout=5,
         )
         response.raise_for_status()

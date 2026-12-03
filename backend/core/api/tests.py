@@ -1063,7 +1063,10 @@ class YacAccessRequestTests(TestCase):
 
         post.assert_called_once()
         self.assertEqual(post.call_args.args, ("https://hooks.slack.test/x",))
-        self.assertIn("a@x.org", post.call_args.kwargs["json"]["text"])
+        self.assertEqual(
+            post.call_args.kwargs["json"]["text"],
+            "a@x.org requested AI access on testserver.",
+        )
 
     @override_settings(SLACK_YAC_WEBHOOK_URL="https://hooks.slack.test/x")
     def test_slack_failure_still_records_the_request(self):
