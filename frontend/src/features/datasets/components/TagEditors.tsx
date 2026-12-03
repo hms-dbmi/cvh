@@ -241,7 +241,9 @@ export function CustomTagEditor({
   appliedKeys: Set<string>;
   workspaceTags: { key?: string | null; tag: string }[];
   // The library key behind an applied title, so the user can edit that one.
-  libraryKeyFor: (key: string) => LibraryTagKey | undefined;
+  libraryKeyFor: (
+    key: string,
+  ) => { key: LibraryTagKey; title: string } | undefined;
   onEditLibraryKey: (libraryKey: LibraryTagKey) => void;
   onDone: (tag: { key: string; tag: string }) => void;
   onRemove?: () => void;
@@ -251,7 +253,7 @@ export function CustomTagEditor({
   const [tag, setTag] = useState(initial.tag);
   const normalized = normalizeKey(key);
   const clash = normalized !== "" && appliedKeys.has(normalized);
-  const libraryKey = clash ? libraryKeyFor(key) : undefined;
+  const existing = clash ? libraryKeyFor(key) : undefined;
   const workspaceValues = normalized
     ? [
         ...new Set(
@@ -278,14 +280,14 @@ export function CustomTagEditor({
               severity="libraryWarning"
               title="Duplicate Tag Title"
               action={
-                libraryKey && (
+                existing && (
                   <Button
                     variant="outlined"
                     startIcon={<PencilSimple size={20} />}
-                    onClick={() => onEditLibraryKey(libraryKey)}
+                    onClick={() => onEditLibraryKey(existing.key)}
                     sx={EDIT_EXISTING_SX}
                   >
-                    Edit {titleCase(key.trim())} Tag
+                    Edit {titleCase(existing.title)} Tag
                   </Button>
                 )
               }

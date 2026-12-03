@@ -253,14 +253,17 @@ export default function TagStrip({
   const pickable = pickableFields(files, edits);
   const closeMenu = () => setMenuAnchor(null);
 
-  // The library key the files are already tagged with under this title.
-  const libraryKeyFor = (title: string) =>
-    LIBRARY_FIELDS.find(
+  // The library key the files are already tagged with under this title,
+  // and that tag's title as the strip shows it.
+  const libraryKeyFor = (title: string) => {
+    const key = LIBRARY_FIELDS.find(
       ({ key }) =>
         normalizeKey(resolveLibraryKey(edits, key).key) ===
           normalizeKey(title) &&
         files.some((file) => resolvedLibraryTag(file, key, edits)),
     )?.key;
+    return key ? { key, title: resolveLibraryKey(edits, key).key } : undefined;
+  };
 
   let editor: React.ReactNode = null;
   if (editing?.kind === "library") {

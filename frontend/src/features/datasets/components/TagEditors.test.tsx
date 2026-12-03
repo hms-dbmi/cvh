@@ -14,7 +14,9 @@ describe("CustomTagEditor", () => {
         { key: "condition", tag: "untreated" },
       ],
       libraryKeyFor: (key: string) =>
-        key.trim().toLowerCase() === "assay" ? "assay" : undefined,
+        key.trim().toLowerCase() === "assay"
+          ? { key: "assay" as const, title: "assay" }
+          : undefined,
       onEditLibraryKey: vi.fn(),
       onDone: vi.fn(),
       onCancel: vi.fn(),
@@ -36,7 +38,8 @@ describe("CustomTagEditor", () => {
 
   it("links to the library tag it clashes with", async () => {
     const props = renderEditor();
-    await userEvent.type(screen.getByLabelText("Title"), "assay");
+    // Named after the existing tag, not the casing typed.
+    await userEvent.type(screen.getByLabelText("Title"), "ASSAY");
 
     await userEvent.click(
       screen.getByRole("button", { name: "Edit Assay Tag" }),
