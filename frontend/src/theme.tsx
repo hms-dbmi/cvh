@@ -164,17 +164,21 @@ const theme = createTheme({
   },
 
   components: {
-    // Filled buttons are dark grey, not the black of the primary palette.
+    // Filled buttons are dark grey, not the primary palette's colour, here
+    // and in the library theme built from this one.
     MuiButton: {
-      styleOverrides: {
-        containedPrimary: {
-          "--variant-containedBg": CVH_DARK_GREY,
-          // As MUI's own hover: touch screens would keep it after a tap.
-          "@media (hover: hover)": {
-            "&:hover": { "--variant-containedBg": "#262C30" },
+      variants: [
+        {
+          props: { variant: "contained", color: "primary" },
+          style: {
+            "--variant-containedBg": CVH_DARK_GREY,
+            // As MUI's own hover: touch screens would keep it after a tap.
+            "@media (hover: hover)": {
+              "&:hover": { "--variant-containedBg": "#262C30" },
+            },
           },
         },
-      },
+      ],
     },
     // Every dialog, after the profile's Update Name design: a large
     // sentence-case title and dark text buttons.
@@ -195,25 +199,29 @@ const theme = createTheme({
       styleOverrides: {
         root: {
           // Direct children only: bars laid out inside the actions, like the
-          // library's, size their own buttons.
+          // library's, size their own buttons. This outranks a button's own
+          // sx, so padding or a radius set there on a direct child is ignored.
           "& > .MuiButton-root": { padding: "8px 12px", borderRadius: 8 },
           // Less the 1px border, so it lines up with a filled button.
           "& > .MuiButton-outlined": { padding: "7px 11px" },
           // Through the variable, so MUI's disabled grey still wins.
-          "& > .MuiButton-textPrimary": { "--variant-textColor": "#212121" },
+          "& > .MuiButton-text.MuiButton-colorPrimary": {
+            "--variant-textColor": "#212121",
+          },
         },
       },
     },
   },
 });
 
-// CVH blue: the library's actions and selection, and links on the landing
-// and changelog pages.
+// CVH blue: the library's selection and other primary-coloured controls,
+// and links on the landing and changelog pages.
 export const CVH_BLUE = "#3054A6";
 
 /**
  * The Browse Library dialog's look, from the library mockups: CVH blue for
- * actions and selection, and the mockups' surfaces. Only that dialog uses
+ * selection and other primary-coloured controls (filled buttons stay dark
+ * grey, as in the rest of the app), and the mockups' surfaces. Only that dialog uses
  * it (through DialogButton's `dialogTheme`), so the rest of the app is as is.
  */
 export const libraryTheme = createTheme(theme, {
