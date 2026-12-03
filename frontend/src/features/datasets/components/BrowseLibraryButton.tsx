@@ -101,7 +101,7 @@ import {
   toggleAllInView,
 } from "./CfdbFileTable";
 import ExploreLibrary, { exploreSummary } from "./ExploreLibrary";
-import LibraryStepper, { librarySteps } from "./LibraryStepper";
+import LibraryStepper, { librarySteps, libraryWarning } from "./LibraryStepper";
 import TagStrip, { type Tagging } from "./TagStrip";
 
 // Each library's logo, on the images CDN as `dcc-logos/<slug>.webp`.
@@ -1109,7 +1109,7 @@ function LibraryHeader({
   );
 }
 
-// The library's warning colour, for the bar's "too many files" line.
+// The library's warning colour, for the bar's warning line.
 const WARNING_SX = {
   fontSize: 11,
   fontWeight: 500,
@@ -1202,21 +1202,14 @@ export default function BrowseLibraryButton({
   const selecting = tab === "browse" || selectingIds !== null;
   const summary = exploreSummary(exploreFileIds);
 
-  // The bar's warning line: too many matches to pick from while finding, or
-  // the add limit reached while selecting.
-  let warning = summary.warning;
-  if (selecting) {
-    warning =
-      selected.size >= MAX_ADD_FILES
-        ? `You can add up to ${MAX_ADD_FILES} files at a time.`
-        : null;
-  }
-  const steps = librarySteps({
+  const progress = {
     tab,
     selectingIds,
     exploreFileIds,
     selectedCount: selected.size,
-  });
+  };
+  const steps = librarySteps(progress);
+  const warning = libraryWarning(progress);
 
   let actionButtons: React.ReactNode;
   if (selectedDcc) {

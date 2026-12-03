@@ -5,10 +5,21 @@ import { visuallyHidden } from "@mui/utils";
 import { Check } from "@phosphor-icons/react";
 import { CVH_DARK_GREY } from "../../../theme";
 import plural from "../../../utils/plural";
+import { MAX_ADD_FILES } from "./CfdbFileTable";
 import { exploreSummary } from "./ExploreLibrary";
 
 type StepState = "done" | "active" | "todo";
 type LibraryStep = { label: string; state: StepState; detail: string | null };
+
+// Where an add from the library is up to, in either tab.
+type LibraryProgress = {
+  tab: "browse" | "explore";
+  // The files copied at Explore's Continue; null while finding.
+  selectingIds: string[] | null;
+  // The files Explore's filters leave; null until a filter reaches them.
+  exploreFileIds: string[] | null;
+  selectedCount: number;
+};
 
 /**
  * The four steps, the same in both tabs. Browse lists files at once, so
@@ -20,12 +31,7 @@ export function librarySteps({
   selectingIds,
   exploreFileIds,
   selectedCount,
-}: {
-  tab: "browse" | "explore";
-  selectingIds: string[] | null;
-  exploreFileIds: string[] | null;
-  selectedCount: number;
-}): LibraryStep[] {
+}: LibraryProgress): LibraryStep[] {
   const selecting = tab === "browse" || selectingIds !== null;
   const picked = selectedCount > 0;
   return [
@@ -176,4 +182,23 @@ export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
       })}
     </Stack>
   );
+}
+
+/**
+ * The bar's warning line: too many matches to pick from while finding in
+ * Explore, or the add limit reached in Browse. Explore lists no more files
+ * than the limit, so reaching it there leaves nothing out.
+ */
+export function libraryWarning({
+  tab,
+  selectingIds,
+  exploreFileIds,
+  selectedCount,
+}: LibraryProgress): string | null {
+  if (tab === "explore" && selectingIds === null) {
+    return exploreSummary(exploreFileIds).warning;
+  }
+  return tab === "browse" && selectedCount >= MAX_ADD_FILES
+    ? `You can add up to ${MAX_ADD_FILES} files at a time.`
+    : null;
 }
