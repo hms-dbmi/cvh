@@ -49,6 +49,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -114,11 +115,13 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
   // A library without a logo yet shows a plain icon instead.
   const [logoFailed, setLogoFailed] = useState(false);
   const logo = logoFailed ? null : dccLogoUrl(dcc);
+  const descriptionId = useId();
   return (
     <ButtonBase
       onClick={onClick}
-      // Named by the library alone; the description is read out after.
+      // Named by the library alone; the description is its description.
       aria-label={dcc.dccName}
+      aria-describedby={dcc.dccDescription ? descriptionId : undefined}
       sx={{
         width: "100%",
         textAlign: "left",
@@ -180,6 +183,7 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
         </Stack>
         {dcc.dccDescription && (
           <Typography
+            id={descriptionId}
             sx={{
               fontSize: 14,
               lineHeight: "20px",

@@ -316,7 +316,12 @@ test("a library's description is in a tooltip by its title", async ({
   await gotoWorkspace(page, PROJECT_ID);
   await page.getByRole("button", { name: "Browse Library" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("4D NUCLEOME DATA COORDINATION").click();
+  // The catalog card: named by the library, described by its description.
+  const card = dialog.getByRole("button", {
+    name: "4D NUCLEOME DATA COORDINATION AND INTEGRATION CENTER",
+  });
+  await expect(card).toHaveAccessibleDescription("E2E 4DN fixture");
+  await card.click();
 
   const about = dialog.getByRole("button", { name: /^About 4D NUCLEOME/ });
   await about.hover();
