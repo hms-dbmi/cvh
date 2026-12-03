@@ -107,6 +107,7 @@ def remove_yac_role(auth0_user_id: str) -> None:
 def _slack_text(value: str) -> str:
     # Slack reads <…> as mentions and links; escape its three control
     # characters, and keep a name on one line so it can't fake another line.
+    # Workflow webhooks show text as sent, but a plain webhook would ping.
     value = " ".join(value.split())
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -122,11 +123,7 @@ def notify_slack_of_request(user, host: str) -> None:
     try:
         response = requests.post(
             settings.SLACK_YAC_WEBHOOK_URL,
-            json={
-                "text": f"{who} requested AI access on {host}.",
-                "unfurl_links": False,
-                "unfurl_media": False,
-            },
+            json={"text": f"{who} requested AI access on {host}."},
             timeout=5,
         )
         response.raise_for_status()
