@@ -101,16 +101,29 @@ export function nextSort(sort: Sort | null, key: SortKey): Sort {
   return { key, dir: flip ? "desc" : "asc" };
 }
 
-const SORT_COLUMNS: [SortKey, string][] = [
-  ["name", "Dataset Name"],
-  ["type", "Type"],
-  ["assay", "Assay Type"],
-  ["biosample", "Biosample"],
-  ["output", "Output"],
-  ["target", "Assay Target"],
-  ["assembly", "Assembly"],
-  ["collections", "Collections"],
+// Each column's width in px. The table lays out from these alone, so rows
+// scrolling in, or a tick turning a value into a chip, don't resize columns.
+const SORT_COLUMNS: [SortKey, string, number][] = [
+  ["name", "Dataset Name", 280],
+  ["type", "Type", 110],
+  ["assay", "Assay Type", 160],
+  ["biosample", "Biosample", 170],
+  ["output", "Output", 170],
+  ["target", "Assay Target", 180],
+  ["assembly", "Assembly", 140],
+  ["collections", "Collections", 170],
 ];
+const CHECKBOX_WIDTH = 48;
+const DESCRIPTION_WIDTH = 340;
+
+// For the <Table> both file lists use: wider than the dialog, so it scrolls.
+export const FILE_TABLE_SX = {
+  tableLayout: "fixed",
+  minWidth:
+    CHECKBOX_WIDTH +
+    SORT_COLUMNS.reduce((sum, [, , width]) => sum + width, 0) +
+    DESCRIPTION_WIDTH,
+} as const;
 
 // The Data Library's file table, shared by Browse and Explore's file selection.
 // With `onSort`, the column headings sort the list.
@@ -131,7 +144,6 @@ export function FileTableHead({
     <TableHead>
       <TableRow
         sx={{
-          bgcolor: "#F5F7FA",
           "& th": {
             fontWeight: 500,
             fontSize: 14,
@@ -139,10 +151,11 @@ export function FileTableHead({
             textTransform: "uppercase",
             color: "#4E5A63",
             whiteSpace: "nowrap",
+            overflow: "hidden",
           },
         }}
       >
-        <TableCell padding="checkbox">
+        <TableCell padding="checkbox" sx={{ width: CHECKBOX_WIDTH }}>
           <Checkbox
             size="small"
             disabled={selectableCount === 0}
@@ -151,9 +164,10 @@ export function FileTableHead({
             onChange={onToggleAll}
           />
         </TableCell>
-        {SORT_COLUMNS.map(([key, label]) => (
+        {SORT_COLUMNS.map(([key, label, width]) => (
           <TableCell
             key={key}
+            sx={{ width }}
             sortDirection={sort?.key === key ? sort.dir : false}
           >
             {onSort ? (
@@ -169,7 +183,7 @@ export function FileTableHead({
             )}
           </TableCell>
         ))}
-        <TableCell sx={{ minWidth: 300 }}>Description</TableCell>
+        <TableCell sx={{ width: DESCRIPTION_WIDTH }}>Description</TableCell>
       </TableRow>
     </TableHead>
   );
@@ -246,7 +260,17 @@ export const DatasetRow = memo(function DatasetRow({
   }, [description, expanded]);
 
   return (
-    <TableRow hover ref={measureRef} data-index={dataIndex} selected={selected}>
+    <TableRow
+      hover
+      ref={measureRef}
+      data-index={dataIndex}
+      selected={selected}
+      // Fixed columns: long words wrap and chips end in "…" inside them.
+      sx={{
+        "& td": { overflowWrap: "anywhere" },
+        "& .MuiChip-root": { maxWidth: "100%" },
+      }}
+    >
       <TableCell padding="checkbox">
         <Checkbox
           size="small"
@@ -366,7 +390,7 @@ export const DatasetRow = memo(function DatasetRow({
           </Typography>
         )}
       </TableCell>
-      <TableCell sx={{ minWidth: 300, maxWidth: 400 }}>
+      <TableCell>
         {description ? (
           <>
             <Typography

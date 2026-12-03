@@ -2,13 +2,11 @@ import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid2";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { X } from "@phosphor-icons/react";
 import useGetProjects from "@/features/projects/api/useProjects";
+import DialogHeader from "../../../components/DialogHeader";
 import { useFeaturedVisualizations } from "../api/useFeaturedVisualizations";
 import {
   useGetProjectVisualizations,
@@ -107,20 +105,9 @@ function PublishedVizModal({ open, onClose }: PublishedVizModalProps) {
       maxWidth="lg"
       sx={{ ".MuiDialog-paper": { padding: 2 } }}
     >
-      <DialogTitle sx={{ paddingBottom: 1 }}>
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-        >
-          <Typography component="span" variant="subtitle1">
-            Browsing Your Published Visualizations
-          </Typography>
-          <IconButton aria-label="Close" onClick={onClose} size="small">
-            <X size={20} />
-          </IconButton>
-        </Stack>
-      </DialogTitle>
+      <DialogHeader onClose={onClose}>
+        Browsing Your Published Visualizations
+      </DialogHeader>
       <DialogContent>
         <Stack spacing={3} pt={1}>
           <FeaturedSection />
@@ -136,11 +123,7 @@ function PublishedVizModal({ open, onClose }: PublishedVizModalProps) {
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button
-          variant="contained"
-          onClick={onClose}
-          sx={{ padding: "12px 16px", borderRadius: "8px" }}
-        >
+        <Button variant="contained" onClick={onClose}>
           Close
         </Button>
       </DialogActions>

@@ -202,10 +202,10 @@ export default function AddExamplesDatasets({
       }}
       onClose={resetSelectedExample}
       actionButtons={
-        <Stack spacing={1} direction="row">
+        // Direct children of the actions, so they get the dialog's styling.
+        <>
           <Button
             variant="outlined"
-            sx={{ padding: "12px 16px", borderRadius: "8px" }}
             onClick={addExampleWithViz}
             disabled={!selectedExample}
           >
@@ -213,13 +213,12 @@ export default function AddExamplesDatasets({
           </Button>
           <Button
             variant="contained"
-            sx={{ padding: "12px 16px", borderRadius: "8px" }}
             onClick={addExample}
             disabled={!selectedExample}
           >
             Add Selected Data Sources to Workspace
           </Button>
-        </Stack>
+        </>
       }
     >
       <Stack spacing={1} mt={2} direction="row" sx={{ overflowY: "auto" }}>

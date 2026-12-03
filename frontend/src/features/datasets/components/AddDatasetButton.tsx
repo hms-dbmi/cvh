@@ -465,11 +465,7 @@ function DatasetSelectionButton({
   const buttonProps: Partial<ButtonProps> = isSelected
     ? {
         variant: "contained",
-        sx: {
-          color: "#ffffff",
-          backgroundColor: "#000000",
-          ...sharedSxProps,
-        },
+        sx: sharedSxProps,
       }
     : {
         variant: "outlined",

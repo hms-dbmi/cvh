@@ -3,8 +3,8 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import { useState } from "react";
+import DialogHeader from "../../../components/DialogHeader";
 import { useUnsavedAnnotationsStore } from "../hooks/useUnsavedAnnotationsStore";
 
 // Shown whenever leaving the open visualization would drop unsaved
@@ -40,7 +40,9 @@ export default function UnsavedAnnotationsDialog() {
 
   return (
     <Dialog open={pendingLeave !== null} onClose={() => finish("cancel")}>
-      <DialogTitle>Unsaved annotations</DialogTitle>
+      <DialogHeader size="small" onClose={() => finish("cancel")}>
+        Unsaved annotations
+      </DialogHeader>
       <DialogContent>
         <DialogContentText>
           Your annotation changes haven't been saved. Save them before leaving,

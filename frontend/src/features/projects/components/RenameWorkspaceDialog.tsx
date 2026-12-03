@@ -55,12 +55,7 @@ export default function RenameWorkspaceDialog({
       text={{ button: null, title: "Rename Workspace" }}
       onSubmit={handleSubmit(onSubmit)}
       actionButtons={
-        <Button
-          variant="contained"
-          type="submit"
-          disabled={isPending}
-          sx={{ padding: "12px 16px", borderRadius: "8px" }}
-        >
+        <Button variant="contained" type="submit" disabled={isPending}>
           Save
         </Button>
       }

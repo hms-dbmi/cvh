@@ -59,7 +59,6 @@ export default function DeleteWorkspaceDialog({
           color="error"
           type="submit"
           disabled={!confirmed || isPending}
-          sx={{ padding: "12px 16px", borderRadius: "8px" }}
         >
           Delete
         </Button>

@@ -1,15 +1,23 @@
-import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
+import Collapse from "@mui/material/Collapse";
 import Divider from "@mui/material/Divider";
 import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { CaretDown, CaretRight, Plus, Tag } from "@phosphor-icons/react";
+import {
+  CaretDown,
+  CaretRight,
+  CaretUp,
+  Plus,
+  Tag,
+} from "@phosphor-icons/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { type CfdbFile, getDccShortName } from "../../../api/cfdb";
+import Banner from "../../../components/Banner";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import plural from "../../../utils/plural";
 import {
@@ -187,13 +195,20 @@ export default function TagStrip({
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const buttonId = useId();
+  const contentId = useId();
+  // Collapsible like the Quick Dataset ID Lookup, to give the table room.
+  const [open, setOpen] = useState(true);
+  const shell = {
+    open,
+    onToggle: () => setOpen((v) => !v),
+    contentId,
+  };
   const loading = useLibraryFieldFetch(files, tagging);
   // Shown before anything is selected, so selecting the first dataset fills
   // the strip in place instead of pushing the table down.
   if (files.length === 0) {
     return (
-      <Stack spacing={1} sx={STRIP_SX}>
-        <StripTitle>Tags</StripTitle>
+      <StripShell {...shell}>
         <Typography
           sx={{
             fontSize: 13,
@@ -205,7 +220,7 @@ export default function TagStrip({
         >
           Select datasets to see and edit their tags.
         </Typography>
-      </Stack>
+      </StripShell>
     );
   }
   // Where the library values come from, e.g. ENCODE: the selected files
@@ -238,14 +253,17 @@ export default function TagStrip({
   const pickable = pickableFields(files, edits);
   const closeMenu = () => setMenuAnchor(null);
 
-  // The library key the files are already tagged with under this title.
-  const libraryKeyFor = (title: string) =>
-    LIBRARY_FIELDS.find(
+  // The library key the files are already tagged with under this title,
+  // and that tag's title as the strip shows it.
+  const libraryKeyFor = (title: string) => {
+    const key = LIBRARY_FIELDS.find(
       ({ key }) =>
         normalizeKey(resolveLibraryKey(edits, key).key) ===
           normalizeKey(title) &&
         files.some((file) => resolvedLibraryTag(file, key, edits)),
     )?.key;
+    return key ? { key, title: resolveLibraryKey(edits, key).key } : undefined;
+  };
 
   let editor: React.ReactNode = null;
   if (editing?.kind === "library") {
@@ -257,12 +275,18 @@ export default function TagStrip({
       on: valueEditFor(edit, source)?.on ?? true,
       tag: valueEditFor(edit, source)?.tag ?? source,
     }));
+    const shown = new Set(rows.map((row) => row.source));
+    const hiddenEdits = Object.entries(edit.values).some(
+      ([source, value]) =>
+        !shown.has(source) && (!value.on || value.tag !== source),
+    );
     editor = (
       <LibraryTagEditor
         key={`library-${libraryKey}`}
         libraryKey={libraryKey}
         sourceName={source}
         initial={{ key: edit.key, on: edit.on, rows }}
+        hiddenEdits={hiddenEdits}
         appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
         onDone={(result) => {
@@ -300,7 +324,6 @@ export default function TagStrip({
         key={`custom-${index}`}
         initial={existing ?? newTag}
         isNew={!existing}
-        fileCount={files.length}
         appliedKeys={appliedKeys(files, edits, index)}
         workspaceTags={workspaceTags}
         libraryKeyFor={libraryKeyFor}
@@ -327,10 +350,29 @@ export default function TagStrip({
   }
 
   return (
-    <Stack spacing={1} sx={STRIP_SX}>
-      <StripTitle>
-        Tags for the {plural(files.length, "selected dataset")}
-      </StripTitle>
+    <StripShell
+      {...shell}
+      after={
+        <>
+          {/* Outside the collapse: a clash matters even with the tags hidden. */}
+          {repeated.length > 0 && (
+            <Box sx={{ mt: 1 }}>
+              <Banner severity="libraryWarning" title="Duplicate Tag Title">
+                Each dataset would get two tags titled{" "}
+                {repeated.map((key, i) => (
+                  <span key={key}>
+                    {i > 0 && ", "}
+                    <b>{key}</b>
+                  </span>
+                ))}
+                . Rename or untick one.
+              </Banner>
+            </Box>
+          )}
+          {editor}
+        </>
+      }
+    >
       <Stack
         direction="row"
         flexWrap="wrap"
@@ -403,7 +445,11 @@ export default function TagStrip({
               key={field.key}
               onClick={() => {
                 // Fetched for the selected files once picked.
-                setLibrary(field.key, { key: field.key, on: true, values: {} });
+                setLibrary(field.key, {
+                  key: field.key,
+                  on: true,
+                  values: {},
+                });
                 closeMenu();
               }}
             >
@@ -421,20 +467,7 @@ export default function TagStrip({
           </MenuItem>
         </Menu>
       </Stack>
-      {repeated.length > 0 && (
-        <Alert severity="warning" sx={{ py: 0 }}>
-          Each dataset would get two tags titled{" "}
-          {repeated.map((key, i) => (
-            <span key={key}>
-              {i > 0 && ", "}
-              <b>{key}</b>
-            </span>
-          ))}
-          . Rename or untick one.
-        </Alert>
-      )}
-      {editor}
-    </Stack>
+    </StripShell>
   );
 }
 
@@ -442,19 +475,66 @@ const STRIP_SX = {
   border: "1px solid",
   borderColor: "grey.300",
   borderRadius: "8px",
-  bgcolor: "grey.50",
+  bgcolor: "grey.100",
   px: 2,
   py: 1.5,
 } as const;
 
+// The gap under the header, inside the collapse so it closes with it.
+const CONTENT_SX = { "& .MuiCollapse-wrapperInner": { pt: 1 } } as const;
+
 // A row of tags, and the empty state's text, take the same height.
 const ROW_HEIGHT = 34;
 
-function StripTitle({ children }: { children: React.ReactNode }) {
+// The strip's box: a header that folds the content away, and what stays
+// shown below it either way. No spacing on the box: a closed collapse would
+// keep its gap.
+function StripShell({
+  open,
+  onToggle,
+  contentId,
+  children,
+  after,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  contentId: string;
+  children: React.ReactNode;
+  after?: React.ReactNode;
+}) {
   return (
-    <Stack direction="row" spacing={1} alignItems="center">
-      <Tag size={18} aria-hidden />
-      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{children}</Typography>
+    <Stack sx={STRIP_SX}>
+      <Stack
+        component="button"
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={contentId}
+        direction="row"
+        alignItems="center"
+        spacing={1}
+        sx={{
+          width: "100%",
+          background: "none",
+          border: "none",
+          p: 0,
+          cursor: "pointer",
+          color: "inherit",
+        }}
+      >
+        <Tag size={18} aria-hidden />
+        <Typography
+          component="span"
+          sx={{ fontSize: 14, fontWeight: 600, flex: 1, textAlign: "left" }}
+        >
+          Tags
+        </Typography>
+        {open ? <CaretUp size={20} /> : <CaretDown size={20} />}
+      </Stack>
+      <Collapse in={open} id={contentId} sx={CONTENT_SX}>
+        {children}
+      </Collapse>
+      {after}
     </Stack>
   );
 }

@@ -77,7 +77,7 @@ async function selectBigwig(page: Page) {
   const before = await gap("Tags");
   await row.getByRole("checkbox").check();
   // The strip fills in place, so the table doesn't jump.
-  expect(await gap("Tags for the 1 selected dataset")).toBe(before);
+  expect(await gap("Tags")).toBe(before);
   return dialog;
 }
 
@@ -196,10 +196,13 @@ test("Explore asks for AI access before showing the chat", async ({ page }) => {
 
   await dialog.getByRole("tab", { name: /Explore/ }).click();
 
-  // The mocked user hasn't asked for access yet: the profile's banner, and
-  // nothing to select until the chat's filters narrow the files.
+  // The mocked user hasn't asked for access yet: the profile's banner, as a
+  // warning here since it blocks the tab, and nothing to select until the
+  // chat's filters narrow the files.
   await expect(
-    dialog.getByText("AI features aren’t enabled for your account."),
+    dialog.locator(".MuiAlert-outlinedWarning", {
+      hasText: "AI features aren’t enabled for your account.",
+    }),
   ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Request Access" }),
@@ -305,4 +308,22 @@ test("after a chat message, leaving the library asks first", async ({
   await back.click();
   await expect(confirm).toBeHidden();
   await expect(explore).toBeHidden();
+});
+
+test("a library's description is in a tooltip by its title", async ({
+  page,
+}) => {
+  await gotoWorkspace(page, PROJECT_ID);
+  await page.getByRole("button", { name: "Browse Library" }).click();
+  const dialog = page.getByRole("dialog");
+  // The catalog card: named by the library, described by its description.
+  const card = dialog.getByRole("button", {
+    name: "4D NUCLEOME DATA COORDINATION AND INTEGRATION CENTER",
+  });
+  await expect(card).toHaveAccessibleDescription("E2E 4DN fixture");
+  await card.click();
+
+  const about = dialog.getByRole("button", { name: /^About 4D NUCLEOME/ });
+  await about.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("E2E 4DN fixture");
 });
