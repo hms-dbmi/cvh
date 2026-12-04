@@ -202,13 +202,23 @@ describe("ExploreFileTable", () => {
   });
 
   it("says why a file can't be selected, and what each checkbox does", async () => {
-    fetchMock.mockImplementation(() => cfdbUp([bigwig, fastq]));
-    renderTable();
+    // BAM is processed only for some libraries, e.g. not HuBMAP.
+    const bam = {
+      localId: "f-bam",
+      filename: "c.bam",
+      fileFormat: { id: "format:2572", name: "BAM" },
+      dcc: { ...dcc, dccName: "HuBMAP", dccAbbreviation: "HuBMAP" },
+    } as unknown as CfdbFile;
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, fastq, bam]));
+    renderTable(["f-bigwig", "f-fastq", "f-bam"]);
 
     const fastqBox = await rowFor("b.fastq");
     expect(fastqBox).toBeDisabled();
     expect(fastqBox).toHaveAccessibleName(
       "b.fastq: Visualization isn't available for FASTQ files.",
+    );
+    expect(await rowFor("c.bam")).toHaveAccessibleName(
+      "c.bam: BAM files from HuBMAP can't be visualized yet.",
     );
 
     const bigwigBox = await rowFor("a.bigwig");
@@ -218,7 +228,7 @@ describe("ExploreFileTable", () => {
     );
 
     const all = screen.getByRole("checkbox", {
-      name: "Select all available files",
+      name: "Select the files shown",
     });
     await userEvent.unhover(bigwigBox);
     await userEvent.hover(all);
