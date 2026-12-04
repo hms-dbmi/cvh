@@ -24,6 +24,7 @@ import {
   appliedKeys,
   type CustomTag,
   distinctTagCount,
+  editAfterEditor,
   fetchLibraryFields,
   LIBRARY_FIELDS,
   type LibraryTagKey,
@@ -37,6 +38,7 @@ import {
   type TagEdits,
   valueCounts,
   valueEditFor,
+  withValuesOn,
 } from "../libraryTags";
 import { CustomTagEditor, LibraryTagEditor } from "./TagEditors";
 
@@ -230,17 +232,20 @@ export default function TagStrip({
   // Every listed key the files have a value for, even one whose values are
   // all left out, so it can be turned back on; on-demand fields once picked,
   // even if a record fetched for another reason already has their values.
-  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, fields }) =>
-    (fields ? edits.library[key] : valueCounts(files, key).size > 0)
-      ? [
-          {
-            key,
-            count: distinctTagCount(files, key, edits),
-            edit: resolveLibraryKey(edits, key),
-          },
-        ]
-      : [],
-  );
+  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, fields }) => {
+    const values = valueCounts(files, key).size;
+    if (!(fields ? edits.library[key] : values > 0)) return [];
+    const count = distinctTagCount(files, key, edits);
+    const edit = resolveLibraryKey(edits, key);
+    // The files have values for the key but every one is left out. A picked
+    // field with no values yet, or that some file still lacks (loading, or
+    // failed to load), isn't: it stays as set, so it shows what's fetched.
+    const allLeftOut =
+      values > 0 &&
+      count === 0 &&
+      !(fields && edit.on && files.some((file) => needsFields(file, [key])));
+    return [{ key, count, allLeftOut, edit }];
+  });
   const repeated = repeatedKeys(files, edits);
 
   const setLibrary = (
@@ -277,8 +282,7 @@ export default function TagStrip({
     }));
     const shown = new Set(rows.map((row) => row.source));
     const hiddenEdits = Object.entries(edit.values).some(
-      ([source, value]) =>
-        !shown.has(source) && (!value.on || value.tag !== source),
+      ([source, value]) => !shown.has(source) && value.tag !== source,
     );
     editor = (
       <LibraryTagEditor
@@ -290,28 +294,7 @@ export default function TagStrip({
         appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
         onDone={(result) => {
-          setLibrary(libraryKey, {
-            key: result.key,
-            on: edit.on,
-            // Kept per library value, so values seen later keep their names.
-            values: {
-              ...(result.reset ? {} : edit.values),
-              ...Object.fromEntries(
-                result.rows
-                  // After a reset, only rows changed since; an untouched
-                  // reset stores `{}` like a fresh key. Without one, an
-                  // unchanged row is what undoes an earlier rename.
-                  .filter(
-                    (row) =>
-                      !result.reset || !row.on || row.tag.trim() !== row.source,
-                  )
-                  .map((row) => [
-                    row.source,
-                    { on: row.on, tag: row.tag.trim() },
-                  ]),
-              ),
-            },
-          });
+          setLibrary(libraryKey, editAfterEditor(edit, result));
           setEditing(null);
         }}
       />
@@ -380,14 +363,24 @@ export default function TagStrip({
         alignItems="center"
         sx={{ minHeight: ROW_HEIGHT }}
       >
-        {libraryKeys.map(({ key, count, edit }) => (
+        {libraryKeys.map(({ key, count, allLeftOut, edit }) => (
           <KeyEntry
             key={key}
             name={edit.key}
             detail={loading.includes(key) ? "loading…" : plural(count, "value")}
             disabled={loading.includes(key)}
-            on={edit.on}
-            onToggle={() => setLibrary(key, { ...edit, on: !edit.on })}
+            // A tag with every value among these files left out shows as off,
+            // and ticking it brings those values back.
+            on={edit.on && !allLeftOut}
+            onToggle={() => {
+              if (edit.on && !allLeftOut) {
+                setLibrary(key, { ...edit, on: false });
+              } else if (allLeftOut) {
+                setLibrary(key, withValuesOn(files, key, edit));
+              } else {
+                setLibrary(key, { ...edit, on: true });
+              }
+            }}
             onOpen={() => setEditing({ kind: "library", key })}
           />
         ))}

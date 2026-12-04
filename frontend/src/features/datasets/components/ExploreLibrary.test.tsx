@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type CfdbFile, fetchCfdbFilesByLocalIds } from "@/api/cfdb";
@@ -198,6 +199,42 @@ describe("ExploreFileTable", () => {
     fireEvent.click(screen.getAllByRole("checkbox")[0]);
     expect(bigwigBox).toBeChecked();
     expect(await rowFor("b.fastq")).not.toBeChecked();
+  });
+
+  it("says why a file can't be selected, and what each checkbox does", async () => {
+    // BAM is processed only for some libraries, e.g. not HuBMAP.
+    const bam = {
+      localId: "f-bam",
+      filename: "c.bam",
+      fileFormat: { id: "format:2572", name: "BAM" },
+      dcc: { ...dcc, dccName: "HuBMAP", dccAbbreviation: "HuBMAP" },
+    } as unknown as CfdbFile;
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, fastq, bam]));
+    renderTable(["f-bigwig", "f-fastq", "f-bam"]);
+
+    const fastqBox = await rowFor("b.fastq");
+    expect(fastqBox).toBeDisabled();
+    expect(fastqBox).toHaveAccessibleName(
+      "b.fastq: Visualization isn't available for FASTQ files.",
+    );
+    expect(await rowFor("c.bam")).toHaveAccessibleName(
+      "c.bam: BAM files from HuBMAP can't be visualized yet.",
+    );
+
+    const bigwigBox = await rowFor("a.bigwig");
+    await userEvent.hover(bigwigBox);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Select file.",
+    );
+
+    const all = screen.getByRole("checkbox", {
+      name: "Select the files shown",
+    });
+    await userEvent.unhover(bigwigBox);
+    await userEvent.hover(all);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Files that can't be visualized are skipped.",
+    );
   });
 
   it("asks cfdb for at most 500 IDs per request", async () => {
