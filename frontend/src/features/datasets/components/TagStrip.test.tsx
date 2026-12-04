@@ -553,12 +553,39 @@ describe("TagStrip", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Select the rest" }),
       );
-      await screen.findByRole("button", { name: /^species · loading/ });
+      // Ticked from the first render, before the fetch starts: no flicker.
       const box = screen.getByRole("checkbox", { name: "Apply species" });
       expect(box).toBeChecked();
+      await screen.findByRole("button", { name: /^species · loading/ });
       await userEvent.click(box);
 
       expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
+      expect(latest.library.species?.on).toBe(false);
+    });
+
+    it("keeps a field with every value left out ticked while a file failed to load it", async () => {
+      fetchMock
+        .mockImplementationOnce(() => answer("Homo sapiens"))
+        .mockRejectedValue(new Error("cfdb is down"));
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+      await openKey("species");
+      await userEvent.click(
+        within(editor()).getByRole("checkbox", { name: "Apply Homo sapiens" }),
+      );
+      await userEvent.click(
+        within(editor()).getByRole("button", { name: "Done" }),
+      );
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+      await screen.findByRole("button", { name: /^species · 0 values/ });
+      // Still fetched for b, so it shows ticked; unticking turns it off.
+      const box = screen.getByRole("checkbox", { name: "Apply species" });
+      expect(box).toBeChecked();
+      await userEvent.click(box);
       expect(latest.library.species?.on).toBe(false);
     });
 

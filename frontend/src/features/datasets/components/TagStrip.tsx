@@ -236,10 +236,15 @@ export default function TagStrip({
     const values = valueCounts(files, key).size;
     if (!(fields ? edits.library[key] : values > 0)) return [];
     const count = distinctTagCount(files, key, edits);
+    const edit = resolveLibraryKey(edits, key);
     // The files have values for the key but every one is left out. A picked
-    // field with no values yet, or still loading, isn't: it stays as set.
-    const allLeftOut = values > 0 && count === 0 && !loading.includes(key);
-    return [{ key, count, allLeftOut, edit: resolveLibraryKey(edits, key) }];
+    // field with no values yet, or that some file still lacks (loading, or
+    // failed to load), isn't: it stays as set, so it shows what's fetched.
+    const allLeftOut =
+      values > 0 &&
+      count === 0 &&
+      !(fields && edit.on && files.some((file) => needsFields(file, [key])));
+    return [{ key, count, allLeftOut, edit }];
   });
   const repeated = repeatedKeys(files, edits);
 
