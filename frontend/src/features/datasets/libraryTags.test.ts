@@ -4,6 +4,7 @@ import {
   appliedKeys,
   distinctTagCount,
   EMPTY_TAG_EDITS,
+  editAfterEditor,
   fetchLibraryFields,
   fileTags,
   libraryTagValue,
@@ -17,6 +18,7 @@ import {
   valueCounts,
   withFetched,
   withPickedFields,
+  withValuesOn,
 } from "./libraryTags";
 
 const collection = (fields: Partial<CfdbCollection> = {}): CfdbCollection => ({
@@ -536,5 +538,74 @@ describe("fetchLibraryFields", () => {
     expect(
       fetched.every((f) => f.fetchedFields?.join() === "replicate,species"),
     ).toBe(true);
+  });
+});
+
+describe("editAfterEditor", () => {
+  const row = (source: string, tag = source, on = true) => ({
+    source,
+    tag,
+    on,
+  });
+  const stored = {
+    key: "biosample",
+    on: true,
+    values: {
+      "IMR-90": { on: true, tag: "X" },
+      K562: { on: false, tag: "K562" },
+      HepG2: { on: false, tag: "liver line" },
+      GM12878: { on: true, tag: "lymphoblast" },
+    },
+  };
+
+  it("keeps renames and left-out values from rows and from before", () => {
+    const next = editAfterEditor(stored, {
+      key: "cell line",
+      rows: [row("IMR-90", "lung"), row("K562")],
+      reset: false,
+    });
+    expect(next.key).toBe("cell line");
+    expect(next.values["IMR-90"]).toEqual({ on: true, tag: "lung" });
+    expect(next.values.K562).toEqual({ on: true, tag: "K562" });
+    expect(next.values.GM12878).toEqual({ on: true, tag: "lymphoblast" });
+  });
+
+  it("drops renames on reset but keeps values left out outside the rows", () => {
+    const next = editAfterEditor(stored, {
+      key: "biosample",
+      rows: [row("IMR-90")],
+      reset: true,
+    });
+    expect(next.values).toEqual({
+      K562: { on: false, tag: "K562" },
+      HepG2: { on: false, tag: "HepG2" },
+    });
+  });
+
+  it("lets the rows decide after a reset, a value ticked again included", () => {
+    const next = editAfterEditor(stored, {
+      key: "biosample",
+      rows: [row("IMR-90"), row("K562")],
+      reset: true,
+    });
+    expect(next.values.K562).toBeUndefined();
+    expect(next.values.HepG2).toEqual({ on: false, tag: "HepG2" });
+  });
+});
+
+describe("withValuesOn", () => {
+  it("ticks the files' values again, leaving other values alone", () => {
+    const edit = {
+      key: "biosample",
+      on: false,
+      values: {
+        "IMR-90": { on: false, tag: "lung line" },
+        HepG2: { on: false, tag: "HepG2" },
+      },
+    };
+    const next = withValuesOn([chipSeq], "biosample", edit);
+    expect(next.on).toBe(true);
+    expect(next.values["IMR-90"]).toEqual({ on: true, tag: "lung line" });
+    expect(next.values.HepG2).toEqual({ on: false, tag: "HepG2" });
   });
 });

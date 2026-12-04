@@ -153,6 +153,32 @@ describe("TagStrip", () => {
     ).toBeChecked();
   });
 
+  it("shows a tag off only while the selection's values are all left out", async () => {
+    render(<Strip />);
+    // Only a, the IMR-90 file, selected; leave its value out.
+    await userEvent.click(screen.getByRole("button", { name: "Unselect b" }));
+    await openKey("biosample");
+    await userEvent.click(
+      within(editor()).getByRole("checkbox", { name: "Apply IMR-90" }),
+    );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Apply biosample" }),
+    ).not.toBeChecked();
+
+    // b's K562 was never left out, so selecting it tags it.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Select the rest" }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Apply biosample" }),
+    ).toBeChecked();
+    expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
+    expect(sent()[0].some((t) => t.key === "biosample")).toBe(false);
+  });
+
   it("brings a tag's values back when it's ticked with none left", async () => {
     render(<Strip />);
     await openKey("biosample");

@@ -24,6 +24,7 @@ import {
   appliedKeys,
   type CustomTag,
   distinctTagCount,
+  editAfterEditor,
   fetchLibraryFields,
   LIBRARY_FIELDS,
   type LibraryTagKey,
@@ -37,6 +38,7 @@ import {
   type TagEdits,
   valueCounts,
   valueEditFor,
+  withValuesOn,
 } from "../libraryTags";
 import { CustomTagEditor, LibraryTagEditor } from "./TagEditors";
 
@@ -289,42 +291,7 @@ export default function TagStrip({
         appliedKeys={appliedKeys(files, edits, libraryKey)}
         onCancel={() => setEditing(null)}
         onDone={(result) => {
-          setLibrary(libraryKey, {
-            key: result.key,
-            // Leaving out every value turns the tag off, so the strip doesn't
-            // show it ticked with nothing to add; bringing one back turns it
-            // on again.
-            on: (() => {
-              if (result.rows.length === 0) return edit.on;
-              if (result.rows.every((row) => !row.on)) return false;
-              return edit.on || rows.every((row) => !row.on);
-            })(),
-            // Kept per library value, so values seen later keep their names.
-            values: {
-              // A reset drops renames everywhere but keeps values left out.
-              ...(result.reset
-                ? Object.fromEntries(
-                    Object.entries(edit.values)
-                      .filter(([, value]) => !value.on)
-                      .map(([source]) => [source, { on: false, tag: source }]),
-                  )
-                : edit.values),
-              ...Object.fromEntries(
-                result.rows
-                  // After a reset, only rows changed since; an untouched
-                  // reset stores `{}` like a fresh key. Without one, an
-                  // unchanged row is what undoes an earlier rename.
-                  .filter(
-                    (row) =>
-                      !result.reset || !row.on || row.tag.trim() !== row.source,
-                  )
-                  .map((row) => [
-                    row.source,
-                    { on: row.on, tag: row.tag.trim() },
-                  ]),
-              ),
-            },
-          });
+          setLibrary(libraryKey, editAfterEditor(edit, result));
           setEditing(null);
         }}
       />
@@ -399,28 +366,18 @@ export default function TagStrip({
             name={edit.key}
             detail={loading.includes(key) ? "loading…" : plural(count, "value")}
             disabled={loading.includes(key)}
-            on={edit.on}
-            onToggle={() =>
-              // Ticking a tag whose values are all left out brings them back,
-              // so a ticked tag always adds something.
-              setLibrary(
-                key,
-                edit.on || count > 0
-                  ? { ...edit, on: !edit.on }
-                  : {
-                      ...edit,
-                      on: true,
-                      values: Object.fromEntries(
-                        Object.entries(edit.values).map(
-                          ([value, valueEdit]) => [
-                            value,
-                            { ...valueEdit, on: true },
-                          ],
-                        ),
-                      ),
-                    },
-              )
-            }
+            // Ticked only while it adds something: a tag with every value
+            // among these files left out shows as off.
+            on={edit.on && (count > 0 || loading.includes(key))}
+            onToggle={() => {
+              if (edit.on && (count > 0 || loading.includes(key))) {
+                setLibrary(key, { ...edit, on: false });
+              } else if (count > 0) {
+                setLibrary(key, { ...edit, on: true });
+              } else {
+                setLibrary(key, withValuesOn(files, key, edit));
+              }
+            }}
             onOpen={() => setEditing({ kind: "library", key })}
           />
         ))}
