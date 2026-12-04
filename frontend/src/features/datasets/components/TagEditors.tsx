@@ -64,7 +64,7 @@ export function LibraryTagEditor({
   // Where the values come from, e.g. "ENCODE".
   sourceName: string;
   initial: { key: string; on: boolean; rows: ValueRow[] };
-  // Edits to values outside the selection, which Reset clears too.
+  // Renamed values outside the selection, which Reset clears too.
   hiddenEdits: boolean;
   // Normalized keys the selection is already tagged with, this one aside.
   appliedKeys: Set<string>;
@@ -80,7 +80,8 @@ export function LibraryTagEditor({
   // Done or dropped with Cancel.
   const resetToLibrary = () => {
     setKey(libraryKey);
-    setRows(initial.rows.map((row) => ({ ...row, tag: row.source, on: true })));
+    // Renames only: which values are ticked stays as the user left it.
+    setRows((prev) => prev.map((row) => ({ ...row, tag: row.source })));
     setReset(true);
   };
   const updateRow = (source: string, change: Partial<ValueRow>) =>
@@ -89,11 +90,12 @@ export function LibraryTagEditor({
     );
   const incomplete =
     !key.trim() || rows.some((row) => row.on && !row.tag.trim());
-  // Nothing to reset when the title and every value are the library's.
+  // Nothing to reset when the title and every value's name are the
+  // library's. Unticked values aren't renames.
   const atLibraryValues =
     !hiddenEdits &&
     key === libraryKey &&
-    rows.every((row) => row.on && row.tag === row.source);
+    rows.every((row) => row.tag === row.source);
   // Only a tag that's on can give files two with one title.
   const clash = initial.on && appliedKeys.has(normalizeKey(key));
 

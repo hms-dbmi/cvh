@@ -277,8 +277,7 @@ export default function TagStrip({
     }));
     const shown = new Set(rows.map((row) => row.source));
     const hiddenEdits = Object.entries(edit.values).some(
-      ([source, value]) =>
-        !shown.has(source) && (!value.on || value.tag !== source),
+      ([source, value]) => !shown.has(source) && value.tag !== source,
     );
     editor = (
       <LibraryTagEditor
@@ -292,10 +291,24 @@ export default function TagStrip({
         onDone={(result) => {
           setLibrary(libraryKey, {
             key: result.key,
-            on: edit.on,
+            // Leaving out every value turns the tag off, so the strip doesn't
+            // show it ticked with nothing to add; bringing one back turns it
+            // on again.
+            on: (() => {
+              if (result.rows.length === 0) return edit.on;
+              if (result.rows.every((row) => !row.on)) return false;
+              return edit.on || rows.every((row) => !row.on);
+            })(),
             // Kept per library value, so values seen later keep their names.
             values: {
-              ...(result.reset ? {} : edit.values),
+              // A reset drops renames everywhere but keeps values left out.
+              ...(result.reset
+                ? Object.fromEntries(
+                    Object.entries(edit.values)
+                      .filter(([, value]) => !value.on)
+                      .map(([source]) => [source, { on: false, tag: source }]),
+                  )
+                : edit.values),
               ...Object.fromEntries(
                 result.rows
                   // After a reset, only rows changed since; an untouched
@@ -387,7 +400,27 @@ export default function TagStrip({
             detail={loading.includes(key) ? "loading…" : plural(count, "value")}
             disabled={loading.includes(key)}
             on={edit.on}
-            onToggle={() => setLibrary(key, { ...edit, on: !edit.on })}
+            onToggle={() =>
+              // Ticking a tag whose values are all left out brings them back,
+              // so a ticked tag always adds something.
+              setLibrary(
+                key,
+                edit.on || count > 0
+                  ? { ...edit, on: !edit.on }
+                  : {
+                      ...edit,
+                      on: true,
+                      values: Object.fromEntries(
+                        Object.entries(edit.values).map(
+                          ([value, valueEdit]) => [
+                            value,
+                            { ...valueEdit, on: true },
+                          ],
+                        ),
+                      ),
+                    },
+              )
+            }
             onOpen={() => setEditing({ kind: "library", key })}
           />
         ))}

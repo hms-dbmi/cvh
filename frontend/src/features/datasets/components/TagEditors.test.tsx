@@ -118,20 +118,27 @@ describe("LibraryTagEditor", () => {
     return props;
   };
 
-  it("can reset only once something differs from the library", async () => {
+  it("can reset only once a name differs from the library", async () => {
     renderEditor();
     const reset = screen.getByRole("button", {
       name: "Reset to ENCODE Values",
     });
     expect(reset).toBeDisabled();
 
+    // Leaving a value out isn't a rename.
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Apply IMR-90" }),
+    );
+    expect(reset).toBeDisabled();
+
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Tag for whole organism" }),
+      "s",
     );
     expect(reset).toBeEnabled();
   });
 
-  it("can reset edits to values outside the selection", () => {
+  it("can reset renames of values outside the selection", () => {
     renderEditor({ hiddenEdits: true });
     expect(
       screen.getByRole("button", { name: "Reset to ENCODE Values" }),
@@ -192,7 +199,7 @@ describe("LibraryTagEditor", () => {
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 
-  it("resets to the library's values in place, kept by Done", async () => {
+  it("resets names to the library's in place, keeping ticks, kept by Done", async () => {
     const props = renderEditor();
     const title = screen.getByLabelText("Title");
     await userEvent.clear(title);
@@ -211,7 +218,7 @@ describe("LibraryTagEditor", () => {
     expect(imr90).toHaveValue("IMR-90");
     expect(
       screen.getByRole("checkbox", { name: "Apply whole organism" }),
-    ).toBeChecked();
+    ).not.toBeChecked();
     expect(props.onDone).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -219,7 +226,12 @@ describe("LibraryTagEditor", () => {
       key: "biosample",
       rows: [
         { source: "IMR-90", tag: "IMR-90", on: true, count: 2 },
-        { source: "whole organism", tag: "whole organism", on: true, count: 2 },
+        {
+          source: "whole organism",
+          tag: "whole organism",
+          on: false,
+          count: 2,
+        },
       ],
       reset: true,
     });
