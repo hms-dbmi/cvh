@@ -534,6 +534,34 @@ describe("TagStrip", () => {
       expect(latest.library.species?.on).toBe(false);
     });
 
+    it("cancels a fetch for a field with every value left out", async () => {
+      const second = deferred();
+      fetchMock
+        .mockImplementationOnce(() => answer("Homo sapiens"))
+        .mockImplementation(second.answer);
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+      await openKey("species");
+      await userEvent.click(
+        within(editor()).getByRole("checkbox", { name: "Apply Homo sapiens" }),
+      );
+      await userEvent.click(
+        within(editor()).getByRole("button", { name: "Done" }),
+      );
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+      await screen.findByRole("button", { name: /^species · loading/ });
+      const box = screen.getByRole("checkbox", { name: "Apply species" });
+      expect(box).toBeChecked();
+      await userEvent.click(box);
+
+      expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
+      expect(latest.library.species?.on).toBe(false);
+    });
+
     it("doesn't fetch a picked field that's turned off", async () => {
       fetchMock.mockImplementation(() => answer("Homo sapiens"));
       render(<Strip initial={[files[0]]} />);
