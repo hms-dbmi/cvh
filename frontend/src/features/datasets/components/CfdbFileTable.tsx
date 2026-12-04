@@ -4,6 +4,7 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TableSortLabel from "@mui/material/TableSortLabel";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { LinkSimple } from "@phosphor-icons/react";
 import { memo, useLayoutEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import {
   type CfdbFile,
   firstCollectionWithField,
   getFileAccession,
+  isCfdbFileSupported,
 } from "../../../api/cfdb";
 import TagChip from "../../../components/TagChip";
 import {
@@ -139,6 +141,7 @@ export function FileTableHead({
   sort?: Sort | null;
   onSort?: (key: SortKey) => void;
 }) {
+  const allSelected = selectableCount > 0 && selectedCount === selectableCount;
   return (
     <TableHead>
       <TableRow
@@ -155,13 +158,24 @@ export function FileTableHead({
       >
         {/* Inline: MUI's padding="checkbox" rule (width 24px) outranks sx. */}
         <TableCell padding="checkbox" style={{ width: CHECKBOX_WIDTH }}>
-          <Checkbox
-            size="small"
-            disabled={selectableCount === 0}
-            checked={selectableCount > 0 && selectedCount === selectableCount}
-            indeterminate={selectedCount > 0 && selectedCount < selectableCount}
-            onChange={onToggleAll}
-          />
+          <CheckboxTooltip
+            title={
+              allSelected
+                ? "Deselect all."
+                : "Select all available files. Files that can't be visualized are skipped."
+            }
+          >
+            <Checkbox
+              size="small"
+              disabled={selectableCount === 0}
+              checked={allSelected}
+              indeterminate={selectedCount > 0 && !allSelected}
+              onChange={onToggleAll}
+              slotProps={{
+                input: { "aria-label": "Select all available files" },
+              }}
+            />
+          </CheckboxTooltip>
         </TableCell>
         {SORT_COLUMNS.map(([key, label, width]) => (
           <TableCell
@@ -240,6 +254,13 @@ export const DatasetRow = memo(function DatasetRow({
   tagEdits: TagEdits;
 }) {
   const description = firstCollectionWithField(file, "description");
+  // Why a row can't be ticked: its format, or else the add limit.
+  let tooltip = selected ? "Deselect file." : "Select file.";
+  if (disabled) {
+    tooltip = isCfdbFileSupported(file)
+      ? `You can add up to ${MAX_ADD_FILES} files at a time.`
+      : `Visualization isn't available for ${file.fileFormat?.name ?? "these"} files.`;
+  }
   const collections = file.collections ?? [];
 
   const CELL_TEXT_SX = { fontSize: 14, color: "#4E5A63" } as const;
@@ -271,12 +292,21 @@ export const DatasetRow = memo(function DatasetRow({
       }}
     >
       <TableCell padding="checkbox">
-        <Checkbox
-          size="small"
-          checked={selected}
-          disabled={disabled}
-          onChange={() => onToggle(file)}
-        />
+        <CheckboxTooltip title={tooltip}>
+          <Checkbox
+            size="small"
+            checked={selected}
+            disabled={disabled}
+            onChange={() => onToggle(file)}
+            slotProps={{
+              input: {
+                "aria-label": disabled
+                  ? `${file.filename}: ${tooltip}`
+                  : `Select ${file.filename}`,
+              },
+            }}
+          />
+        </CheckboxTooltip>
       </TableCell>
       <TableCell>
         <Stack sx={{ gap: "5px" }}>
@@ -431,3 +461,19 @@ export const DatasetRow = memo(function DatasetRow({
     </TableRow>
   );
 });
+
+// A tooltip that also shows on a disabled checkbox, which gets no pointer
+// events itself.
+function CheckboxTooltip({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactElement;
+}) {
+  return (
+    <Tooltip title={title} describeChild enterDelay={300} placement="right">
+      <span>{children}</span>
+    </Tooltip>
+  );
+}

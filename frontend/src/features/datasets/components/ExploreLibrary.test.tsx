@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type CfdbFile, fetchCfdbFilesByLocalIds } from "@/api/cfdb";
@@ -198,6 +199,32 @@ describe("ExploreFileTable", () => {
     fireEvent.click(screen.getAllByRole("checkbox")[0]);
     expect(bigwigBox).toBeChecked();
     expect(await rowFor("b.fastq")).not.toBeChecked();
+  });
+
+  it("says why a file can't be selected, and what each checkbox does", async () => {
+    fetchMock.mockImplementation(() => cfdbUp([bigwig, fastq]));
+    renderTable();
+
+    const fastqBox = await rowFor("b.fastq");
+    expect(fastqBox).toBeDisabled();
+    expect(fastqBox).toHaveAccessibleName(
+      "b.fastq: Visualization isn't available for FASTQ files.",
+    );
+
+    const bigwigBox = await rowFor("a.bigwig");
+    await userEvent.hover(bigwigBox);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Select file.",
+    );
+
+    const all = screen.getByRole("checkbox", {
+      name: "Select all available files",
+    });
+    await userEvent.unhover(bigwigBox);
+    await userEvent.hover(all);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Files that can't be visualized are skipped.",
+    );
   });
 
   it("asks cfdb for at most 500 IDs per request", async () => {
