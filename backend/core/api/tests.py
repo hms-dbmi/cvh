@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 
 from .cfdb import CfdbDispatchResult, CfdbError, _parse_job_id
 from .models import Dataset
@@ -1003,6 +1003,8 @@ class VisualizationAuthorsTests(TestCase):
         self.assertNotIn(b"@example.com", response.content)
 
 
+# A real webhook in a developer's .env must not get test requests.
+@override_settings(SLACK_YAC_WEBHOOK_URL="")
 class YacAccessRequestTests(TestCase):
     """GET and POST /api/yac/access: the profile page reads the
     user's AI access state from these, and a request records the Auth0 ID."""
@@ -1054,6 +1056,49 @@ class YacAccessRequestTests(TestCase):
                 self.assertEqual(response.status_code, 409)
                 self.assertEqual(response.json()["code"], "already_requested")
                 self.assertEqual(self._get().json()["status"], status)
+
+    @override_settings(SLACK_YAC_WEBHOOK_URL="https://hooks.slack.test/x")
+    def test_a_new_request_posts_to_slack_once(self):
+        with patch("api.yac_access.requests.post") as post:
+            self._request()
+            self._request()
+
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args, ("https://hooks.slack.test/x",))
+        self.assertEqual(
+            post.call_args.kwargs["json"]["text"],
+            "a@x.org requested AI access on testserver.",
+        )
+
+    @override_settings(SLACK_YAC_WEBHOOK_URL="https://hooks.slack.test/x")
+    def test_slack_failure_still_records_the_request(self):
+        import requests
+
+        error = requests.ConnectionError("Max retries exceeded with url: /x")
+        with (
+            patch("api.yac_access.requests.post", side_effect=error),
+            self.assertLogs("api.yac_access") as logs,
+        ):
+            response = self._request()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "pending")
+        self.assertNotIn("/x", "".join(logs.output))
+
+    @override_settings(SLACK_YAC_WEBHOOK_URL="https://hooks.slack.test/x")
+    def test_slack_text_cannot_mention_or_add_lines(self):
+        self.user.first_name = "<!channel>\nApproved"
+        self.user.last_name = "& co"
+        self.user.save()
+
+        with patch("api.yac_access.requests.post") as post:
+            self._request()
+
+        self.assertEqual(
+            post.call_args.kwargs["json"]["text"],
+            "&lt;!channel&gt; Approved &amp; co (a@x.org) requested AI access"
+            " on testserver.",
+        )
 
 
 class YacAccessAdminTests(TestCase):
