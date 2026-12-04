@@ -407,6 +407,18 @@ describe("TagStrip", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it("lets a picked field with no values be unticked", async () => {
+      fetchMock.mockImplementation(() => answer());
+      render(<Strip />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 0 values/ });
+
+      const box = screen.getByRole("checkbox", { name: "Apply species" });
+      expect(box).toBeChecked();
+      await userEvent.click(box);
+      expect(box).not.toBeChecked();
+    });
+
     it("fetches a picked field for the selected files and applies it", async () => {
       fetchMock.mockImplementation(() => answer("Homo sapiens"));
       render(<Strip />);

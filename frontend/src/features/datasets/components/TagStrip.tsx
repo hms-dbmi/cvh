@@ -232,17 +232,15 @@ export default function TagStrip({
   // Every listed key the files have a value for, even one whose values are
   // all left out, so it can be turned back on; on-demand fields once picked,
   // even if a record fetched for another reason already has their values.
-  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, fields }) =>
-    (fields ? edits.library[key] : valueCounts(files, key).size > 0)
-      ? [
-          {
-            key,
-            count: distinctTagCount(files, key, edits),
-            edit: resolveLibraryKey(edits, key),
-          },
-        ]
-      : [],
-  );
+  const libraryKeys = LIBRARY_FIELDS.flatMap(({ key, fields }) => {
+    const values = valueCounts(files, key).size;
+    if (!(fields ? edits.library[key] : values > 0)) return [];
+    const count = distinctTagCount(files, key, edits);
+    // The files have values for the key but every one is left out. A picked
+    // field with no values yet, or still loading, isn't: it stays as set.
+    const allLeftOut = values > 0 && count === 0;
+    return [{ key, count, allLeftOut, edit: resolveLibraryKey(edits, key) }];
+  });
   const repeated = repeatedKeys(files, edits);
 
   const setLibrary = (
@@ -360,22 +358,22 @@ export default function TagStrip({
         alignItems="center"
         sx={{ minHeight: ROW_HEIGHT }}
       >
-        {libraryKeys.map(({ key, count, edit }) => (
+        {libraryKeys.map(({ key, count, allLeftOut, edit }) => (
           <KeyEntry
             key={key}
             name={edit.key}
             detail={loading.includes(key) ? "loading…" : plural(count, "value")}
             disabled={loading.includes(key)}
-            // Ticked only while it adds something: a tag with every value
-            // among these files left out shows as off.
-            on={edit.on && (count > 0 || loading.includes(key))}
+            // A tag with every value among these files left out shows as off,
+            // and ticking it brings those values back.
+            on={edit.on && !allLeftOut}
             onToggle={() => {
-              if (edit.on && (count > 0 || loading.includes(key))) {
+              if (edit.on && !allLeftOut) {
                 setLibrary(key, { ...edit, on: false });
-              } else if (count > 0) {
-                setLibrary(key, { ...edit, on: true });
-              } else {
+              } else if (allLeftOut) {
                 setLibrary(key, withValuesOn(files, key, edit));
+              } else {
+                setLibrary(key, { ...edit, on: true });
               }
             }}
             onOpen={() => setEditing({ kind: "library", key })}
