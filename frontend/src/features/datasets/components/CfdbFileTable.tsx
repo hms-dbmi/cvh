@@ -32,29 +32,25 @@ export type SelectedFiles = Map<string, CfdbFile>;
  * The header checkbox acts on the rows in view. With every row in view
  * ticked, or no room left under the limit, it unticks them; otherwise it
  * ticks them up to the limit, keeping earlier picks (including ones hidden
- * by a filter). `leftOut` counts rows in view that didn't fit.
+ * by a filter).
  */
 export function toggleAllInView<T>(
   selected: Map<string, T>,
   inView: [string, T][],
   max = MAX_ADD_FILES,
-): { next: Map<string, T>; leftOut: number } {
+): Map<string, T> {
   const next = new Map(selected);
   const allTicked =
     inView.length > 0 && inView.every(([id]) => selected.has(id));
   if (allTicked || selected.size >= max) {
     for (const [id] of inView) next.delete(id);
-    // At the limit with none in view ticked, say why nothing was added.
-    const noneTicked = !inView.some(([id]) => selected.has(id));
-    return { next, leftOut: noneTicked ? inView.length : 0 };
+    return next;
   }
-  let leftOut = 0;
   for (const [id, item] of inView) {
-    if (next.has(id)) continue;
-    if (next.size < max) next.set(id, item);
-    else leftOut += 1;
+    if (next.size >= max) break;
+    next.set(id, item);
   }
-  return { next, leftOut };
+  return next;
 }
 
 // The columns a file list can be sorted by, reading what their cells show.
@@ -101,16 +97,32 @@ export function nextSort(sort: Sort | null, key: SortKey): Sort {
   return { key, dir: flip ? "desc" : "asc" };
 }
 
-const SORT_COLUMNS: [SortKey, string][] = [
-  ["name", "Dataset Name"],
-  ["type", "Type"],
-  ["assay", "Assay Type"],
-  ["biosample", "Biosample"],
-  ["output", "Output"],
-  ["target", "Assay Target"],
-  ["assembly", "Assembly"],
-  ["collections", "Collections"],
+// Each column's width in px. The table lays out from these alone, so rows
+// scrolling in, or a tick turning a value into a chip, don't resize columns.
+const SORT_COLUMNS: [SortKey, string, number][] = [
+  ["name", "Dataset Name", 280],
+  ["type", "Type", 110],
+  ["assay", "Assay Type", 160],
+  ["biosample", "Biosample", 170],
+  ["output", "Output", 170],
+  ["target", "Assay Target", 180],
+  ["assembly", "Assembly", 140],
+  ["collections", "Collections", 170],
 ];
+const CHECKBOX_WIDTH = 48;
+const DESCRIPTION_WIDTH = 340;
+
+// For the <Table> both file lists use: wider than the dialog, so it scrolls.
+export const FILE_TABLE_SX = {
+  tableLayout: "fixed",
+  // Widths include the cells' padding, so the columns add up to the table's
+  // width.
+  "& th, & td": { boxSizing: "border-box" },
+  minWidth:
+    CHECKBOX_WIDTH +
+    SORT_COLUMNS.reduce((sum, [, , width]) => sum + width, 0) +
+    DESCRIPTION_WIDTH,
+} as const;
 
 // The Data Library's file table, shared by Browse and Explore's file selection.
 // With `onSort`, the column headings sort the list.
@@ -131,7 +143,6 @@ export function FileTableHead({
     <TableHead>
       <TableRow
         sx={{
-          bgcolor: "#F5F7FA",
           "& th": {
             fontWeight: 500,
             fontSize: 14,
@@ -142,7 +153,8 @@ export function FileTableHead({
           },
         }}
       >
-        <TableCell padding="checkbox">
+        {/* Inline: MUI's padding="checkbox" rule (width 24px) outranks sx. */}
+        <TableCell padding="checkbox" style={{ width: CHECKBOX_WIDTH }}>
           <Checkbox
             size="small"
             disabled={selectableCount === 0}
@@ -151,9 +163,10 @@ export function FileTableHead({
             onChange={onToggleAll}
           />
         </TableCell>
-        {SORT_COLUMNS.map(([key, label]) => (
+        {SORT_COLUMNS.map(([key, label, width]) => (
           <TableCell
             key={key}
+            sx={{ width }}
             sortDirection={sort?.key === key ? sort.dir : false}
           >
             {onSort ? (
@@ -169,7 +182,7 @@ export function FileTableHead({
             )}
           </TableCell>
         ))}
-        <TableCell sx={{ minWidth: 300 }}>Description</TableCell>
+        <TableCell sx={{ width: DESCRIPTION_WIDTH }}>Description</TableCell>
       </TableRow>
     </TableHead>
   );
@@ -246,7 +259,17 @@ export const DatasetRow = memo(function DatasetRow({
   }, [description, expanded]);
 
   return (
-    <TableRow hover ref={measureRef} data-index={dataIndex} selected={selected}>
+    <TableRow
+      hover
+      ref={measureRef}
+      data-index={dataIndex}
+      selected={selected}
+      // Fixed columns: long words wrap and chips end in "…" inside them.
+      sx={{
+        "& td": { overflowWrap: "anywhere" },
+        "& .MuiChip-root": { maxWidth: "100%" },
+      }}
+    >
       <TableCell padding="checkbox">
         <Checkbox
           size="small"
@@ -366,7 +389,7 @@ export const DatasetRow = memo(function DatasetRow({
           </Typography>
         )}
       </TableCell>
-      <TableCell sx={{ minWidth: 300, maxWidth: 400 }}>
+      <TableCell>
         {description ? (
           <>
             <Typography

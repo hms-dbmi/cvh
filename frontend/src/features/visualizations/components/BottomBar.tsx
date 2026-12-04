@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import { type ReactNode, useCallback, useState } from "react";
 import posthog from "@/posthog";
+import { CVH_DARK_GREY } from "@/theme";
 import type { ShareSource } from "../hooks/useShareVisualization";
 import PublishedVizMenu from "./PublishedVizMenu.tsx";
 
@@ -35,7 +36,7 @@ const MODE_TOOLTIPS: Record<Mode, string> = {
 const tooltipSlotProps = {
   tooltip: {
     sx: {
-      bgcolor: "#3A4247",
+      bgcolor: CVH_DARK_GREY,
       borderRadius: 2,
       p: 1,
       maxWidth: 350,
@@ -201,7 +202,7 @@ export function BottomBar({
               borderColor: "#E0E0E0",
               typography: "button",
               "&.Mui-selected, &.Mui-selected:hover": {
-                bgcolor: "primary.main",
+                bgcolor: CVH_DARK_GREY,
                 color: "primary.contrastText",
               },
             },

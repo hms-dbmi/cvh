@@ -1,5 +1,3 @@
-import Alert, { type AlertProps } from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -11,12 +9,13 @@ import {
   Clock,
   CursorClick,
   Gauge,
-  Info,
   Prohibit,
   Warning,
 } from "@phosphor-icons/react";
 import { format, parseISO } from "date-fns";
 import type { ReactElement, ReactNode } from "react";
+import Banner, { BANNER_COLORS } from "../../../components/Banner";
+import { CVH_DARK_GREY } from "../../../theme";
 import {
   useGetYacAccess,
   useRequestYacAccess,
@@ -34,12 +33,9 @@ export const LABEL_SX = { fontWeight: 500, textTransform: "none" } as const;
 export const NEAR_LIMIT_PERCENT = 85;
 
 const COLORS = {
-  info: "#3B73E0",
-  warning: "#E18240",
+  ...BANNER_COLORS,
   success: "#2E9E5B",
   neutral: "#DBE1E4",
-  neutralText: "#3A4247",
-  bodyText: "#19305E",
 };
 
 function ContactUs({ children = "Contact us" }: { children?: ReactNode }) {
@@ -72,7 +68,7 @@ function StatusChip({
         fontWeight: 500,
         letterSpacing: "0.55px",
         backgroundColor: color ?? COLORS.neutral,
-        color: color ? "#fff" : COLORS.neutralText,
+        color: color ? "#fff" : CVH_DARK_GREY,
         "& .MuiChip-icon": { m: 0, color: "inherit" },
         "& .MuiChip-label": { pl: 0, pr: 1.25 },
       }}
@@ -80,48 +76,10 @@ function StatusChip({
   );
 }
 
-function Banner({
-  severity,
-  title,
-  children,
-  action,
-}: {
-  severity: "info" | "warning";
-  title: ReactNode;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  const color = COLORS[severity];
-  const icon: AlertProps["icon"] =
-    severity === "info" ? <Info size={20} /> : <Warning size={20} />;
-  return (
-    <Alert
-      variant="outlined"
-      severity={severity}
-      icon={icon}
-      sx={{
-        width: "100%",
-        borderRadius: "8px",
-        borderColor: color,
-        backgroundColor: "background.paper",
-        color: COLORS.bodyText,
-        "& .MuiAlert-icon": { color },
-      }}
-    >
-      <AlertTitle sx={{ fontSize: 14, fontWeight: 500, color: "#212121" }}>
-        {title}
-      </AlertTitle>
-      {children}
-      {action && <Stack pt={1}>{action}</Stack>}
-    </Alert>
-  );
-}
-
 const bannerButtonSx = {
   alignSelf: "flex-start",
   borderRadius: "8px",
   px: 1.5,
-  backgroundColor: COLORS.neutralText,
 };
 
 // Whole percent, 0–100, whatever the service sends.
@@ -204,6 +162,8 @@ function approvedContent(
   usage: YacUsage | undefined,
   usageError: Error | null,
   signIn: () => void,
+  // The library's darker warning on the Explore tab.
+  warning: "warning" | "libraryWarning",
 ) {
   if (!usage) {
     return {
@@ -237,7 +197,7 @@ function approvedContent(
       // are tabled. Add it with the backend for them.
       body: (
         <>
-          <Banner severity="warning" title="AI Credit Limit Reached">
+          <Banner severity={warning} title="AI Credit Limit Reached">
             Your credits renew on {renews}. If you need more before then, you
             can request additional credits. Requests are reviewed by us and
             depend on available resources.
@@ -258,7 +218,7 @@ function approvedContent(
       ),
       body: (
         <>
-          <Banner severity="warning" title="AI Credit Near Limit">
+          <Banner severity={warning} title="AI Credit Near Limit">
             You’ve used {percent}% of your credits. Your credits renew on{" "}
             {renews}. If you run out, you can request additional credits
             depending on available resources.
@@ -281,7 +241,12 @@ function approvedContent(
 }
 
 // Also used by the Data Library's Explore tab, which shows the same banners.
-export function useAiUsageContent() {
+// There, not having access blocks the tab, so it's a warning, not info, with
+// the status chip the profile shows beside its heading.
+export function useAiUsageContent(where: "profile" | "explore" = "profile") {
+  const explore = where === "explore";
+  // The library's darker warning on the Explore tab.
+  const warning = explore ? "libraryWarning" : "warning";
   const { data: access, isError } = useGetYacAccess();
   const { mutate, isPending } = useRequestYacAccess();
   // Set up on every render, but only fetches for approved users.
@@ -313,8 +278,13 @@ export function useAiUsageContent() {
         chip: notEnabled,
         body: (
           <Banner
-            severity="info"
-            title="AI features aren’t enabled for your account."
+            severity={explore ? "libraryWarning" : "info"}
+            title={
+              <>
+                AI features aren’t enabled for your account.
+                {explore && notEnabled}
+              </>
+            }
             action={
               <Button
                 variant="contained"
@@ -365,13 +335,13 @@ export function useAiUsageContent() {
         ),
       };
     case "approved":
-      return approvedContent(usage, usageError, signIn);
+      return approvedContent(usage, usageError, signIn, warning);
     default:
       // Declined and revoked look the same: no access, contact us.
       return {
         chip: notEnabled,
         body: (
-          <Banner severity="warning" title="No Access to AI Resources">
+          <Banner severity={warning} title="No Access to AI Resources">
             You have been denied access to the Community Visualization Hub’s AI
             resource. If you believe this to be a mistake,{" "}
             <ContactUs>Contact Us</ContactUs>.

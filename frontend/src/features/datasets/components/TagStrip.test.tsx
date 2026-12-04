@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,6 +97,21 @@ describe("TagStrip", () => {
     latestFiles = files;
   });
 
+  it("collapses to its title", async () => {
+    render(<Strip />);
+    const header = screen.getByRole("button", { name: "Tags" });
+    expect(header).toHaveAttribute("aria-expanded", "true");
+
+    await userEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    // Hidden once closed, so out of the accessibility tree.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: /^biosample ·/ }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
   it("says what it's for before anything is selected", () => {
     render(<Strip initial={[]} />);
     expect(screen.getByText("Tags")).toBeInTheDocument();
@@ -158,6 +173,14 @@ describe("TagStrip", () => {
     expect(sent()[0]).toContainEqual({ key: "lab", tag: "Some Lab" });
   });
 
+  it("has nothing to reset until something differs from the library", async () => {
+    render(<Strip />);
+    await openKey("biosample");
+    expect(
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+    ).toBeDisabled();
+  });
+
   it("resets values the selection no longer has, too", async () => {
     render(<Strip />);
     await openKey("biosample");
@@ -173,6 +196,10 @@ describe("TagStrip", () => {
     // Reset with b, the K562 file, out of the selection.
     await userEvent.click(screen.getByRole("button", { name: "Unselect b" }));
     await openKey("biosample");
+    // Nothing in view differs from ENCODE, but the hidden K562 edit does.
+    expect(
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+    ).toBeEnabled();
     await userEvent.click(
       within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     );
@@ -227,7 +254,7 @@ describe("TagStrip", () => {
     await addOwnTag();
     await userEvent.type(within(editor()).getByLabelText("Title"), "assay");
     await userEvent.click(
-      within(editor()).getByRole("button", { name: "Edit the assay tag" }),
+      within(editor()).getByRole("button", { name: "Edit Assay Tag" }),
     );
 
     expect(within(editor()).getByText("Edit Tag")).toBeVisible();

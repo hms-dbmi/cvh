@@ -59,13 +59,18 @@ const ids = (n: number) => Array.from({ length: n }, (_, i) => `f${i}`);
 
 describe("exploreSummary", () => {
   it("says nothing until a filter reaches the files", () => {
-    expect(exploreSummary(null)).toEqual({ label: null, canContinue: false });
+    expect(exploreSummary(null)).toEqual({
+      label: null,
+      warning: null,
+      canContinue: false,
+    });
   });
 
   it("lets you continue with 1 to 100 files", () => {
     expect(exploreSummary(ids(0)).canContinue).toBe(false);
     expect(exploreSummary(ids(1))).toEqual({
       label: "1 File Matched",
+      warning: null,
       canContinue: true,
     });
     expect(exploreSummary(ids(100)).canContinue).toBe(true);
@@ -73,7 +78,9 @@ describe("exploreSummary", () => {
 
   it("asks for more filters above 100 files", () => {
     expect(exploreSummary(ids(101))).toEqual({
-      label: "101 Files Matched · Filter to 100 or fewer to select files",
+      label: "101 Files Matched",
+      warning:
+        "Too many files to review. Filter to 100 or fewer to select files to add to a workspace.",
       canContinue: false,
     });
   });
@@ -169,10 +176,14 @@ describe("ExploreFileTable", () => {
 
     const isChip = (el: HTMLElement) => !!el.closest(".MuiChip-root");
     expect(isChip(await screen.findByText("Hi-C"))).toBe(false);
-    expect(screen.queryByText(/Tags for the/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("checkbox", { name: "Apply assay" }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(await rowFor("a.bigwig"));
-    expect(screen.getByText(/Tags for the 1 selected dataset/)).toBeVisible();
+    expect(
+      screen.getByRole("checkbox", { name: "Apply assay" }),
+    ).toBeInTheDocument();
     expect(isChip(screen.getByText("Hi-C"))).toBe(true);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Apply assay" }));

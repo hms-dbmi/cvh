@@ -302,10 +302,8 @@ function ProjectSettings({ projectId }: { projectId: string }) {
         title: "Workspace Sharing",
       }}
       buttonProps={{
-        color: "inherit",
+        variant: "contained",
         sx: {
-          backgroundColor: "black",
-          color: "#fff",
           borderRadius: "8px",
           padding: "12px 16px",
         },

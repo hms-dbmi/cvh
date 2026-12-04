@@ -1,5 +1,6 @@
 import Box from "@mui/material/Box";
 import Button, { type ButtonProps } from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -8,7 +9,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid2";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -27,6 +27,7 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableRow from "@mui/material/TableRow";
 import Tabs from "@mui/material/Tabs";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import {
   ArrowLeft,
@@ -48,6 +49,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -62,6 +64,7 @@ import {
   getCfdbDccSlug,
   getDccAccessionExample,
   getDccShortName,
+  getDccSlug,
   isBrowseLibraryProcessableType,
   isBrowseLibraryReadyType,
   isCfdbFileSupported,
@@ -71,10 +74,11 @@ import {
   useCfdbDccs,
   useCfdbFileLookup,
 } from "../../../api/cfdb";
+import { BANNER_COLORS } from "../../../components/Banner";
 import DialogButton from "../../../components/DialogButton";
+import DialogHeader from "../../../components/DialogHeader";
 import { useSnackbarActions } from "../../../components/Snackbar/useSnackbarStore";
 import type { components } from "../../../types/schema";
-import plural from "../../../utils/plural";
 import { yacConfigured } from "../../profile/api/useYacAccess";
 import { useGetProject } from "../../projects/api/useProjects";
 import {
@@ -90,71 +94,86 @@ import {
 } from "../libraryTags";
 import {
   DatasetRow,
+  FILE_TABLE_SX,
   FileTableHead,
   MAX_ADD_FILES,
   type SelectedFiles,
   toggleAllInView,
 } from "./CfdbFileTable";
 import ExploreLibrary, { exploreSummary } from "./ExploreLibrary";
+import LibraryStepper, { librarySteps, libraryWarning } from "./LibraryStepper";
 import TagStrip, { type Tagging } from "./TagStrip";
 
+// Each library's logo, on the images CDN as `dcc-logos/<slug>.webp`.
+const dccLogoUrl = (dcc: DccType) =>
+  import.meta.env.VITE_CLOUDFRONT_URL
+    ? `${import.meta.env.VITE_CLOUDFRONT_URL}/dcc-logos/${getDccSlug(dcc)}.webp`
+    : null;
+
 function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
+  // A library without a logo yet shows a plain icon instead.
+  const [logoFailed, setLogoFailed] = useState(false);
+  const logo = logoFailed ? null : dccLogoUrl(dcc);
+  const descriptionId = useId();
   return (
-    <Box
+    <ButtonBase
       onClick={onClick}
+      // Named by the library alone; the description is its description.
+      aria-label={dcc.dccName}
+      aria-describedby={dcc.dccDescription ? descriptionId : undefined}
       sx={{
+        width: "100%",
+        textAlign: "left",
         border: "1px solid #CAD5DA",
         borderRadius: "4px",
         overflow: "hidden",
-        height: 284,
+        height: 300,
         display: "flex",
         flexDirection: "column",
-        cursor: "pointer",
-        "&:hover": {
-          borderColor: "black",
+        alignItems: "stretch",
+        "&:hover": { borderColor: "#212121" },
+        "&.Mui-focusVisible": {
+          borderColor: "#212121",
+          outline: "2px solid #212121",
+          outlineOffset: 2,
         },
       }}
     >
       <Box
         sx={{
-          bgcolor: "#657681",
-          height: 180,
+          height: 181,
           flexShrink: 0,
+          borderBottom: "1px solid #CAD5DA",
           display: "flex",
-          alignItems: "flex-end",
-          justifyContent: "flex-end",
-          p: 1.5,
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Database size={24} color="white" />
-          <Typography
-            variant="caption"
-            sx={{
-              color: "white",
-              fontSize: 12,
-              fontWeight: 500,
-              letterSpacing: "0.1px",
-              lineHeight: "20px",
-            }}
-          >
-            Datasets
-          </Typography>
-        </Stack>
+        {logo ? (
+          <Box
+            component="img"
+            src={logo}
+            alt=""
+            onError={() => setLogoFailed(true)}
+            sx={{ width: 238, height: 132, objectFit: "contain" }}
+          />
+        ) : (
+          <Database size={48} color="#8A9EA8" aria-hidden />
+        )}
       </Box>
-      <Stack sx={{ p: 1.5, flex: 1 }} spacing={0.75}>
+      <Stack sx={{ p: 1.5, flex: 1, minHeight: 0 }} spacing={1}>
         <Stack
           direction="row"
           alignItems="center"
           justifyContent="space-between"
         >
           <Typography
-            variant="h5"
             sx={{
               fontSize: 16,
               fontWeight: 500,
               lineHeight: "24px",
-              letterSpacing: "0.15px",
+              letterSpacing: "0.16px",
+              color: "#212121",
             }}
           >
             {dcc.dccName}
@@ -163,12 +182,12 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
         </Stack>
         {dcc.dccDescription && (
           <Typography
+            id={descriptionId}
             sx={{
-              fontSize: 12,
-              fontWeight: 400,
-              lineHeight: "16px",
-              letterSpacing: "0.4px",
-              color: "#010101",
+              fontSize: 14,
+              lineHeight: "20px",
+              letterSpacing: "0.25px",
+              color: "#212121",
               overflow: "hidden",
               display: "-webkit-box",
               WebkitLineClamp: 3,
@@ -179,7 +198,7 @@ function DccCard({ dcc, onClick }: { dcc: DccType; onClick: () => void }) {
           </Typography>
         )}
       </Stack>
-    </Box>
+    </ButtonBase>
   );
 }
 
@@ -249,7 +268,7 @@ function FilterDropdown({
         disabled={disabled}
         endIcon={<CaretDown size={14} />}
         sx={{
-          bgcolor: hasSelection ? "primary.main" : "grey.50",
+          bgcolor: hasSelection ? "primary.main" : "grey.100",
           color: hasSelection ? "primary.contrastText" : "text.primary",
           border: "1px solid #C8CCCE",
           borderRadius: "4px",
@@ -259,7 +278,7 @@ function FilterDropdown({
           letterSpacing: "0.1px",
           minWidth: 0,
           "&:hover": {
-            bgcolor: hasSelection ? "primary.dark" : "grey.100",
+            bgcolor: hasSelection ? "primary.dark" : "grey.200",
           },
         }}
       >
@@ -482,7 +501,6 @@ function DccDetailView({
     [selectableFiles],
   );
 
-  const { toastInfo } = useSnackbarActions();
   const atLimit = selected.size >= MAX_ADD_FILES;
 
   const handleToggle = useCallback(
@@ -504,17 +522,13 @@ function DccDetailView({
   );
 
   const handleToggleAll = useCallback(() => {
-    const { next, leftOut } = toggleAllInView(
-      selected,
-      selectableFiles.map((f): [string, CfdbFile] => [f.localId, f]),
+    setSelected(
+      toggleAllInView(
+        selected,
+        selectableFiles.map((f): [string, CfdbFile] => [f.localId, f]),
+      ),
     );
-    setSelected(next);
-    if (leftOut > 0) {
-      toastInfo(
-        `You can add up to ${MAX_ADD_FILES} files at a time; ${plural(leftOut, "file")} ${leftOut === 1 ? "wasn't" : "weren't"} selected.`,
-      );
-    }
-  }, [selectableFiles, selected, setSelected, toastInfo]);
+  }, [selectableFiles, selected, setSelected]);
 
   // The header checkbox shows the rows in view, not picks under other filters.
   const selectedInView = useMemo(
@@ -558,7 +572,7 @@ function DccDetailView({
       <Box sx={{ flex: 1, overflow: "auto", px: 3, pt: 1 }}>
         <Box
           sx={{
-            bgcolor: "#EFF3F5",
+            bgcolor: "grey.100",
             border: "1px solid #CAD5DA",
             borderRadius: "4px",
             p: 2,
@@ -738,7 +752,7 @@ function DccDetailView({
                 (Assay Type / Target / Collections / Description) push
                 the layout past the viewport, so horizontal scroll is
                 expected here. */}
-            <Table size="small" stickyHeader sx={{ minWidth: 1200 }}>
+            <Table size="small" stickyHeader sx={FILE_TABLE_SX}>
               <FileTableHead
                 selectableCount={selectableFiles.length}
                 selectedCount={selectedInView}
@@ -1039,25 +1053,26 @@ function LibraryHeader({
           <X size={20} />
         </IconButton>
       </Stack>
-      <Typography
-        variant="h5"
-        sx={{ fontSize: 22, fontWeight: 500, lineHeight: "28px", mb: 1 }}
-      >
-        {dcc.dccName}
-      </Typography>
-      {dcc.dccDescription && (
+      {/* The description sits in a tooltip, leaving the room to the files. */}
+      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mb: 2 }}>
         <Typography
-          sx={{
-            fontSize: 16,
-            lineHeight: "24px",
-            letterSpacing: "0.5px",
-            color: "#010101",
-            mb: 2,
-          }}
+          variant="h5"
+          sx={{ fontSize: 22, fontWeight: 500, lineHeight: "28px" }}
         >
-          {dcc.dccDescription}
+          {dcc.dccName}
         </Typography>
-      )}
+        {dcc.dccDescription && (
+          <Tooltip title={dcc.dccDescription} describeChild>
+            <IconButton
+              aria-label={`About ${dcc.dccName}`}
+              size="small"
+              sx={{ color: "#4E5A63" }}
+            >
+              <Info size={20} />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Stack>
       {/* Explore needs the YAC service; without it there's only Browse. */}
       {yacConfigured && (
         <Tabs
@@ -1094,13 +1109,13 @@ function LibraryHeader({
   );
 }
 
-const COUNT_SX = {
-  fontSize: 14,
+// The library's warning colour, for the bar's warning line.
+const WARNING_SX = {
+  fontSize: 11,
   fontWeight: 500,
-  color: "#4E5A63",
-  letterSpacing: "0.28px",
-  mr: "auto",
-  order: -1,
+  lineHeight: "16px",
+  letterSpacing: "0.55px",
+  color: BANNER_COLORS.libraryWarning,
 } as const;
 
 export default function BrowseLibraryButton({
@@ -1187,36 +1202,47 @@ export default function BrowseLibraryButton({
   const selecting = tab === "browse" || selectingIds !== null;
   const summary = exploreSummary(exploreFileIds);
 
+  const progress = {
+    tab,
+    selectingIds,
+    exploreFileIds,
+    selectedCount: selected.size,
+  };
+  const steps = librarySteps(progress);
+  const warning = libraryWarning(progress);
+
   let actionButtons: React.ReactNode;
-  if (selectedDcc && selecting) {
+  if (selectedDcc) {
     actionButtons = (
-      <>
-        <Typography sx={COUNT_SX}>
-          {plural(selected.size, "Dataset")} Selected
-          {selected.size >= MAX_ADD_FILES ? " (limit)" : ""}
-        </Typography>
-        <AddToWorkspaceButton
-          projectId={projectId}
-          selected={selected}
-          tagEdits={tagEdits}
-          onDone={handleAddDone}
-        />
-      </>
-    );
-  } else if (selectedDcc) {
-    actionButtons = (
-      <>
-        {/* Kept when empty: it pushes the button to the right. */}
-        <Typography sx={COUNT_SX}>{summary.label}</Typography>
-        <Button
-          variant="contained"
-          disabled={!summary.canContinue}
-          onClick={() => setSelectingIds(exploreFileIds)}
-          sx={{ padding: "12px 16px", borderRadius: "8px" }}
+      <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
+        {warning && <Typography sx={WARNING_SX}>{warning}</Typography>}
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          spacing={8}
         >
-          Continue to Select Files
-        </Button>
-      </>
+          <LibraryStepper steps={steps} />
+          {selecting ? (
+            <AddToWorkspaceButton
+              projectId={projectId}
+              selected={selected}
+              tagEdits={tagEdits}
+              onDone={handleAddDone}
+            />
+          ) : (
+            <Button
+              variant="contained"
+              disabled={!summary.canContinue}
+              onClick={() => setSelectingIds(exploreFileIds)}
+              // Sized like the Add button that takes its place.
+              sx={{ px: 2, py: 1.25, borderRadius: "8px", flexShrink: 0 }}
+            >
+              Continue to Select Files
+            </Button>
+          )}
+        </Stack>
+      </Stack>
     );
   }
 
@@ -1235,17 +1261,9 @@ export default function BrowseLibraryButton({
       // The chat's inputs cancel edits with Escape without stopping it, and
       // closing throws away the conversation, from either tab.
       disableEscapeKeyDown={!!selectedDcc && exploreOpened}
-      closeButtonProps={
-        selectedDcc
-          ? { sx: { display: "none" } }
-          : // Closes the dialog like other dialogs' Done, so it stays black.
-            {
-              sx: {
-                bgcolor: "common.black",
-                "&:hover": { bgcolor: "common.black" },
-              },
-            }
-      }
+      // A library draws its own header: its name and a close button.
+      hideHeader={!!selectedDcc}
+      closeButtonProps={selectedDcc ? { sx: { display: "none" } } : undefined}
       actionButtons={actionButtons}
       buttonProps={{
         startIcon: <Database size={20} />,
@@ -1326,7 +1344,9 @@ export default function BrowseLibraryButton({
             open={pendingLeave !== null}
             onClose={() => setPendingLeave(null)}
           >
-            <DialogTitle>Leave this library?</DialogTitle>
+            <DialogHeader size="small" onClose={() => setPendingLeave(null)}>
+              Leave this library?
+            </DialogHeader>
             <DialogContent>
               <DialogContentText>
                 Your Explore conversation and charts will be lost.
