@@ -353,6 +353,57 @@ export function valueCounts(
   return counts;
 }
 
+/**
+ * A library key's edit once its editor is done. Values are kept per library
+ * value, so values seen later keep their names. Without a reset, an unchanged
+ * row is what undoes an earlier rename. A reset drops renames everywhere and
+ * keeps values left out outside the editor's rows; of its rows, only those
+ * changed since are kept, so an untouched reset stores `{}` like a new key.
+ */
+export function editAfterEditor(
+  edit: LibraryKeyEdit,
+  result: {
+    key: string;
+    rows: { source: string; tag: string; on: boolean }[];
+    reset: boolean;
+  },
+): LibraryKeyEdit {
+  const shown = new Set(result.rows.map((row) => row.source));
+  const kept = result.reset
+    ? Object.fromEntries(
+        Object.entries(edit.values)
+          .filter(([source, value]) => !value.on && !shown.has(source))
+          .map(([source]) => [source, { on: false, tag: source }]),
+      )
+    : edit.values;
+  const rows = result.rows
+    .filter((row) => !result.reset || !row.on || row.tag.trim() !== row.source)
+    .map((row) => [row.source, { on: row.on, tag: row.tag.trim() }]);
+  return {
+    key: result.key,
+    on: edit.on,
+    values: { ...kept, ...Object.fromEntries(rows) },
+  };
+}
+
+/**
+ * A library key turned on with its values among the files ticked again, for
+ * a tag that would otherwise add nothing. Values left out on other files stay
+ * left out.
+ */
+export function withValuesOn(
+  files: Iterable<CfdbFile>,
+  key: LibraryTagKey,
+  edit: LibraryKeyEdit,
+): LibraryKeyEdit {
+  const values = { ...edit.values };
+  for (const value of valueCounts(files, key).keys()) {
+    const valueEdit = valueEditFor(edit, value);
+    if (valueEdit) values[value] = { ...valueEdit, on: true };
+  }
+  return { ...edit, on: true, values };
+}
+
 /** How many different tags a library key gives the files, applied or not. */
 export function distinctTagCount(
   files: Iterable<CfdbFile>,

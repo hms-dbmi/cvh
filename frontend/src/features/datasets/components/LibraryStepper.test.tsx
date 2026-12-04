@@ -7,15 +7,20 @@ const states = (steps: ReturnType<typeof librarySteps>) =>
   steps.map((step) => step.state);
 
 describe("librarySteps", () => {
-  it("starts Browse at selecting, since its files are listed at once", () => {
+  it("has no find step in Browse, since its files are listed at once", () => {
     const none = librarySteps({
       tab: "browse",
       selectingIds: null,
       exploreFileIds: null,
       selectedCount: 0,
     });
-    expect(states(none)).toEqual(["done", "done", "active", "todo"]);
-    expect(none[2].detail).toBe("0 Datasets Selected");
+    expect(none.map((step) => step.label)).toEqual([
+      "Choose library",
+      "Select files",
+      "Add to workspace",
+    ]);
+    expect(states(none)).toEqual(["done", "active", "todo"]);
+    expect(none[1].detail).toBe("0 Datasets Selected");
 
     const picked = librarySteps({
       tab: "browse",
@@ -23,8 +28,8 @@ describe("librarySteps", () => {
       exploreFileIds: null,
       selectedCount: 100,
     });
-    expect(states(picked)).toEqual(["done", "done", "done", "active"]);
-    expect(picked[2].detail).toBe("100 Datasets Selected");
+    expect(states(picked)).toEqual(["done", "done", "active"]);
+    expect(picked[1].detail).toBe("100 Datasets Selected");
   });
 
   it("finds files in Explore until Continue, then selects", () => {

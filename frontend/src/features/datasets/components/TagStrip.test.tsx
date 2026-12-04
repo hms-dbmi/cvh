@@ -123,7 +123,7 @@ describe("TagStrip", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps a tag whose values are all left out, so it can be reset", async () => {
+  it("turns a tag off when all its values are left out, and on when one returns", async () => {
     render(<Strip />);
     await openKey("biosample");
     for (const value of ["IMR-90", "K562"]) {
@@ -136,15 +136,66 @@ describe("TagStrip", () => {
     );
 
     expect(sent()[0].some((t) => t.key === "biosample")).toBe(false);
-    expect(keyButton("biosample")).toHaveTextContent("0 values");
+    expect(
+      screen.getByRole("checkbox", { name: "Apply biosample" }),
+    ).not.toBeChecked();
 
     await openKey("biosample");
     await userEvent.click(
-      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+      within(editor()).getByRole("checkbox", { name: "Apply K562" }),
     );
     await userEvent.click(
       within(editor()).getByRole("button", { name: "Done" }),
     );
+    expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
+    expect(
+      screen.getByRole("checkbox", { name: "Apply biosample" }),
+    ).toBeChecked();
+  });
+
+  it("shows a tag off only while the selection's values are all left out", async () => {
+    render(<Strip />);
+    // Only a, the IMR-90 file, selected; leave its value out.
+    await userEvent.click(screen.getByRole("button", { name: "Unselect b" }));
+    await openKey("biosample");
+    await userEvent.click(
+      within(editor()).getByRole("checkbox", { name: "Apply IMR-90" }),
+    );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Apply biosample" }),
+    ).not.toBeChecked();
+
+    // b's K562 was never left out, so selecting it tags it.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Select the rest" }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Apply biosample" }),
+    ).toBeChecked();
+    expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
+    expect(sent()[0].some((t) => t.key === "biosample")).toBe(false);
+  });
+
+  it("brings a tag's values back when it's ticked with none left", async () => {
+    render(<Strip />);
+    await openKey("biosample");
+    for (const value of ["IMR-90", "K562"]) {
+      await userEvent.click(
+        within(editor()).getByRole("checkbox", { name: `Apply ${value}` }),
+      );
+    }
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Apply biosample" }),
+    );
+    // Each file's own value: a is IMR-90, b is K562.
+    expect(sent()[0]).toContainEqual({ key: "biosample", tag: "IMR-90" });
     expect(sent()[1]).toContainEqual({ key: "biosample", tag: "K562" });
   });
 
@@ -179,6 +230,38 @@ describe("TagStrip", () => {
     expect(
       within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
     ).toBeDisabled();
+  });
+
+  it("keeps values left out through a reset, in view or not", async () => {
+    render(<Strip />);
+    await openKey("biosample");
+    await userEvent.click(
+      within(editor()).getByRole("checkbox", { name: "Apply K562" }),
+    );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+
+    // Reset with b, the K562 file, out of the selection.
+    await userEvent.click(screen.getByRole("button", { name: "Unselect b" }));
+    await openKey("biosample");
+    const imr90 = within(editor()).getByRole("textbox", {
+      name: "Tag for IMR-90",
+    });
+    await userEvent.clear(imr90);
+    await userEvent.type(imr90, "X");
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Reset to ENCODE Values" }),
+    );
+    await userEvent.click(
+      within(editor()).getByRole("button", { name: "Done" }),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Select the rest" }),
+    );
+    expect(sent()[0]).toContainEqual({ key: "biosample", tag: "IMR-90" });
+    expect(sent()[1].some((t) => t.key === "biosample")).toBe(false);
   });
 
   it("resets values the selection no longer has, too", async () => {
@@ -324,6 +407,18 @@ describe("TagStrip", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it("lets a picked field with no values be unticked", async () => {
+      fetchMock.mockImplementation(() => answer());
+      render(<Strip />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 0 values/ });
+
+      const box = screen.getByRole("checkbox", { name: "Apply species" });
+      expect(box).toBeChecked();
+      await userEvent.click(box);
+      expect(box).not.toBeChecked();
+    });
+
     it("fetches a picked field for the selected files and applies it", async () => {
       fetchMock.mockImplementation(() => answer("Homo sapiens"));
       render(<Strip />);
@@ -436,6 +531,61 @@ describe("TagStrip", () => {
       );
 
       expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(latest.library.species?.on).toBe(false);
+    });
+
+    it("cancels a fetch for a field with every value left out", async () => {
+      const second = deferred();
+      fetchMock
+        .mockImplementationOnce(() => answer("Homo sapiens"))
+        .mockImplementation(second.answer);
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+      await openKey("species");
+      await userEvent.click(
+        within(editor()).getByRole("checkbox", { name: "Apply Homo sapiens" }),
+      );
+      await userEvent.click(
+        within(editor()).getByRole("button", { name: "Done" }),
+      );
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+      // Ticked from the first render, before the fetch starts: no flicker.
+      const box = screen.getByRole("checkbox", { name: "Apply species" });
+      expect(box).toBeChecked();
+      await screen.findByRole("button", { name: /^species · loading/ });
+      await userEvent.click(box);
+
+      expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
+      expect(latest.library.species?.on).toBe(false);
+    });
+
+    it("keeps a field with every value left out ticked while a file failed to load it", async () => {
+      fetchMock
+        .mockImplementationOnce(() => answer("Homo sapiens"))
+        .mockRejectedValue(new Error("cfdb is down"));
+      render(<Strip initial={[files[0]]} />);
+      await pick("species");
+      await screen.findByRole("button", { name: /^species · 1 value/ });
+      await openKey("species");
+      await userEvent.click(
+        within(editor()).getByRole("checkbox", { name: "Apply Homo sapiens" }),
+      );
+      await userEvent.click(
+        within(editor()).getByRole("button", { name: "Done" }),
+      );
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Select the rest" }),
+      );
+      await screen.findByRole("button", { name: /^species · 0 values/ });
+      // Still fetched for b, so it shows ticked; unticking turns it off.
+      const box = screen.getByRole("checkbox", { name: "Apply species" });
+      expect(box).toBeChecked();
+      await userEvent.click(box);
       expect(latest.library.species?.on).toBe(false);
     });
 
