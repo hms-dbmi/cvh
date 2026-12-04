@@ -134,14 +134,21 @@ export function FileTableHead({
   onToggleAll,
   sort,
   onSort,
+  atLimit = false,
 }: {
   selectableCount: number;
   selectedCount: number;
   onToggleAll: () => void;
+  // The selection is full, so the checkbox unticks the rows in view.
+  atLimit?: boolean;
   sort?: Sort | null;
   onSort?: (key: SortKey) => void;
 }) {
   const allSelected = selectableCount > 0 && selectedCount === selectableCount;
+  let tooltip =
+    "Select all available files. Files that can't be visualized are skipped.";
+  if (selectableCount === 0) tooltip = "None of these files can be visualized.";
+  else if (allSelected || atLimit) tooltip = "Deselect all.";
   return (
     <TableHead>
       <TableRow
@@ -158,13 +165,7 @@ export function FileTableHead({
       >
         {/* Inline: MUI's padding="checkbox" rule (width 24px) outranks sx. */}
         <TableCell padding="checkbox" style={{ width: CHECKBOX_WIDTH }}>
-          <CheckboxTooltip
-            title={
-              allSelected
-                ? "Deselect all."
-                : "Select all available files. Files that can't be visualized are skipped."
-            }
-          >
+          <CheckboxTooltip title={tooltip}>
             <Checkbox
               size="small"
               disabled={selectableCount === 0}

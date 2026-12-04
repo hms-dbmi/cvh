@@ -757,6 +757,7 @@ function DccDetailView({
                 selectableCount={selectableFiles.length}
                 selectedCount={selectedInView}
                 onToggleAll={handleToggleAll}
+                atLimit={atLimit}
               />
               <TableBody>
                 {/* Top spacer keeps the virtualized rows positioned at the
