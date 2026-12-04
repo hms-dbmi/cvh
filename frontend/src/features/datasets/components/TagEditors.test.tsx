@@ -145,6 +145,21 @@ describe("LibraryTagEditor", () => {
     ).toBeEnabled();
   });
 
+  it("doesn't warn of a duplicate title when every value is left out", async () => {
+    renderEditor();
+    for (const value of ["IMR-90", "whole organism"]) {
+      await userEvent.click(
+        screen.getByRole("checkbox", { name: `Apply ${value}` }),
+      );
+    }
+    const title = screen.getByLabelText("Title");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Assay");
+
+    expect(screen.queryByText(/already have a tag titled/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  });
+
   it("warns when renamed to a title the selection already gets", async () => {
     renderEditor();
     const title = screen.getByLabelText("Title");

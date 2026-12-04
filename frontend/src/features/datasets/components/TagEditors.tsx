@@ -96,8 +96,12 @@ export function LibraryTagEditor({
     !hiddenEdits &&
     key === libraryKey &&
     rows.every((row) => row.tag === row.source);
-  // Only a tag that's on can give files two with one title.
-  const clash = initial.on && appliedKeys.has(normalizeKey(key));
+  // Only a tag that's on, with a value ticked, can give files two with one
+  // title.
+  const clash =
+    initial.on &&
+    rows.some((row) => row.on) &&
+    appliedKeys.has(normalizeKey(key));
 
   return (
     // Wide enough for values like "plus strand signal of unique reads".
