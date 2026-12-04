@@ -22,9 +22,9 @@ type LibraryProgress = {
 };
 
 /**
- * The four steps, the same in both tabs. Browse lists files at once, so
- * finding them is done there; Explore finds them in the chat, until
- * Continue copies the matches to select from.
+ * The steps of an add. Browse lists files at once, so it has no step for
+ * finding them; Explore finds them in the chat, until Continue copies the
+ * matches to select from.
  */
 export function librarySteps({
   tab,
@@ -34,16 +34,19 @@ export function librarySteps({
 }: LibraryProgress): LibraryStep[] {
   const selecting = tab === "browse" || selectingIds !== null;
   const picked = selectedCount > 0;
+  const find: LibraryStep[] =
+    tab === "explore"
+      ? [
+          {
+            label: "Find files",
+            state: selecting ? "done" : "active",
+            detail: exploreSummary(selectingIds ?? exploreFileIds).label,
+          },
+        ]
+      : [];
   return [
     { label: "Choose library", state: "done", detail: null },
-    {
-      label: "Find files",
-      state: selecting ? "done" : "active",
-      detail:
-        tab === "explore"
-          ? exploreSummary(selectingIds ?? exploreFileIds).label
-          : null,
-    },
+    ...find,
     {
       label: "Select files",
       state: !selecting ? "todo" : picked ? "done" : "active",
@@ -67,7 +70,7 @@ const CAPTION_SX = {
 
 /**
  * Where an add from the Data Library is up to: choose a library, find
- * files, select them, add them. A step's state is what the user has done,
+ * files (Explore only), select them, add them. A step's state is what the user has done,
  * not which screen is open.
  */
 export default function LibraryStepper({ steps }: { steps: LibraryStep[] }) {
