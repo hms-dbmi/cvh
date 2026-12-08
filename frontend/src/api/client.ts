@@ -41,6 +41,19 @@ function useClient() {
   return api;
 }
 
+/**
+ * The API's own errors (a 404, a 422) arrive as their JSON body; a network
+ * failure or a non-JSON 5xx arrives as a thrown Error.
+ */
+function isRequestFailure(error: unknown) {
+  return error instanceof Error;
+}
+
+/** Retry a failed request as TanStack Query does, but never an API error. */
+function retryRequestFailures(failureCount: number, error: unknown) {
+  return isRequestFailure(error) && failureCount < 3;
+}
+
 function buildInvalidateGetQuery(paths: string[]) {
   return (q: Query<unknown, Error, unknown, readonly unknown[]>) => {
     const queryKey = q?.queryKey;
@@ -59,5 +72,5 @@ function buildInvalidateGetQuery(paths: string[]) {
 }
 
 export type { QueryOptions };
-export { buildInvalidateGetQuery };
+export { buildInvalidateGetQuery, isRequestFailure, retryRequestFailures };
 export default useClient;

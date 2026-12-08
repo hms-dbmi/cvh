@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import useClient, {
   buildInvalidateGetQuery,
   type QueryOptions,
+  retryRequestFailures,
 } from "@/api/client";
 import { useSnackbarActions } from "@/components/Snackbar/useSnackbarStore";
 
@@ -57,13 +58,16 @@ function useCreateProject() {
   });
 }
 
-function useGetProject(projectId: string) {
+function useGetProject(projectId: string, options?: { enabled?: boolean }) {
   const client = useClient();
-  return client.useQuery("get", "/api/workspaces/{workspace_uuid}", {
-    params: {
-      path: { workspace_uuid: projectId },
-    },
-  });
+  return client.useQuery(
+    "get",
+    "/api/workspaces/{workspace_uuid}",
+    { params: { path: { workspace_uuid: projectId } } },
+    // Set here, not per caller: the header shares this query, and a 404
+    // (no access) won't heal on retry.
+    { ...options, retry: retryRequestFailures },
+  );
 }
 
 // The members endpoint returns `{ code, detail }` for failures the inviter

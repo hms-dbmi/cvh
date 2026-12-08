@@ -16,6 +16,8 @@ import {
   useContext,
   useState,
 } from "react";
+import { isRequestFailure } from "../api/client";
+import { NotFoundPage, ServerErrorPage } from "../components/ErrorPage";
 import TagChip from "../components/TagChip";
 import { useGetPublishedVisualization } from "../features/visualizations/api/useVisualizations";
 import { BottomBar } from "../features/visualizations/components/BottomBar";
@@ -228,7 +230,7 @@ function ViewerFallback() {
 function RouteComponent() {
   const { visualizationId } = Route.useParams();
 
-  const { data } = useGetPublishedVisualization(visualizationId);
+  const { data, error } = useGetPublishedVisualization(visualizationId);
   // The 400px sidebar would fill a phone screen, so narrow screens start
   // with it closed. Only the starting state: the toggle decides after that.
   // `noSsr` reads the query on the first render, so this initial value
@@ -244,6 +246,15 @@ function RouteComponent() {
     // layout has rendered, as the workspace does.
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
   }, []);
+
+  if (isRequestFailure(error)) {
+    return <ServerErrorPage />;
+  }
+
+  // Missing or unpublished.
+  if (error) {
+    return <NotFoundPage />;
+  }
 
   if (!data) {
     return null;

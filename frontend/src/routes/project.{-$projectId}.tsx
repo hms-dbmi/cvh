@@ -1,10 +1,21 @@
+import { useAuth0 } from "@auth0/auth0-react";
+import Typography from "@mui/material/Typography";
+import { FolderSimplePlus } from "@phosphor-icons/react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { isRequestFailure } from "../api/client";
+import ErrorPage, {
+  AccessDeniedPage,
+  ERROR_PAGE_BUTTON_SX,
+  ServerErrorPage,
+} from "../components/ErrorPage";
 import useGetProjects, {
   useGetProject,
 } from "../features/projects/api/useProjects";
+import AddProjectButton from "../features/projects/components/AddProjectButton";
 import VisualizationViewer from "../features/visualizations/components/VisualizationViewer";
 import posthog from "../posthog";
+import { CVH_DARK_GREY } from "../theme";
 
 export const Route = createFileRoute("/project/{-$projectId}")({
   // The workspace is an app surface, not a page.
@@ -14,11 +25,28 @@ export const Route = createFileRoute("/project/{-$projectId}")({
 
 function RouteComponent() {
   const { projectId } = Route.useParams();
-  const { data: projectsData } = useGetProjects();
+  const { isAuthenticated, isLoading } = useAuth0();
+  const { data: projectsData, error: projectsError } = useGetProjects();
   const router = useRouter();
+
+  if (isLoading) {
+    return null;
+  }
+
+  if (!isAuthenticated) {
+    return <AccessDeniedPage />;
+  }
 
   if (projectId) {
     return <ProjectsPage projectId={projectId} />;
+  }
+
+  if (projectsError) {
+    return <ServerErrorPage />;
+  }
+
+  if (projectsData?.items?.length === 0) {
+    return <NoWorkspacesPage />;
   }
 
   const firstProjectID = projectsData?.items?.[0]?.uuid;
@@ -33,10 +61,30 @@ function RouteComponent() {
   return null;
 }
 
+/** Shown when the user has deleted or left every workspace. */
+function NoWorkspacesPage() {
+  return (
+    <ErrorPage
+      title="No Workspaces"
+      icon={<FolderSimplePlus size={64} color={CVH_DARK_GREY} aria-hidden />}
+      actions={
+        <AddProjectButton
+          buttonProps={{ variant: "contained", sx: ERROR_PAGE_BUTTON_SX }}
+        />
+      }
+    >
+      <Typography>
+        You don't have any workspaces yet. Create one to add data sources and
+        build visualizations, or ask a colleague to invite you to theirs.
+      </Typography>
+    </ErrorPage>
+  );
+}
+
 function ProjectsPage({ projectId }: { projectId: string }) {
   const {
     isLoading: isLoadingProject,
-    isError: isErrorProject,
+    error,
     data: project,
   } = useGetProject(projectId);
 
@@ -53,12 +101,17 @@ function ProjectsPage({ projectId }: { projectId: string }) {
     };
   }, [projectId, project?.name]);
 
-  const isLoading = isLoadingProject;
-
-  const isError = isErrorProject;
-
-  if (isLoading || isError || !project) {
+  if (isLoadingProject) {
     return null;
+  }
+
+  if (isRequestFailure(error)) {
+    return <ServerErrorPage />;
+  }
+
+  // The API answers 404 for a workspace the user can't read.
+  if (error || !project) {
+    return <AccessDeniedPage />;
   }
 
   return (

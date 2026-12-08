@@ -46,7 +46,12 @@ function AuthProvider({ children }: PropsWithChildren) {
       // post-login. Send them to the app entry point instead of the
       // marketing landing page. Doesn't fire on subsequent visits to
       // `/`, so the landing page stays reachable to logged-in users.
-      onRedirectCallback={() => {
+      // An error page's Log In passes the page to come back to instead.
+      onRedirectCallback={(appState) => {
+        if (appState?.returnTo?.startsWith("/")) {
+          router.history.replace(appState.returnTo);
+          return;
+        }
         router.navigate({
           to: "/project/{-$projectId}",
           replace: true,

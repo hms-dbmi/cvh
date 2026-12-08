@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { ButtonProps } from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import TextField, { type TextFieldProps } from "@mui/material/TextField";
 import { useCallback, useState } from "react";
@@ -62,7 +63,11 @@ const schema = z
   })
   .required();
 
-export default function AddProjectButton() {
+export default function AddProjectButton({
+  buttonProps,
+}: {
+  buttonProps?: Partial<ButtonProps>;
+}) {
   const [open, setOpen] = useState(false);
   const { handleSubmit, control, reset } = useForm({
     defaultValues: {
@@ -97,6 +102,7 @@ export default function AddProjectButton() {
       setOpen={setOpen}
       text={text}
       onSubmit={handleSubmit(onSubmit)}
+      buttonProps={buttonProps}
     >
       <Stack spacing={1} mt={2}>
         <FormTextField name="name" label="Name" control={control} />
