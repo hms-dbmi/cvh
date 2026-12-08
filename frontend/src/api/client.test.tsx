@@ -92,6 +92,13 @@ describe("useClient", () => {
     const htmlServerError = await errorFrom(
       async () => new Response("<h1>Server Error (500)</h1>", { status: 500 }),
     );
+    const jsonServiceUnavailable = await errorFrom(
+      async () =>
+        new Response('{"detail":"Could not reach the sign-in service."}', {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
     const notFound = await errorFrom(
       async () =>
         new Response('{"detail":"Not Found"}', {
@@ -102,6 +109,7 @@ describe("useClient", () => {
 
     expect(isRequestFailure(offline)).toBe(true);
     expect(isRequestFailure(htmlServerError)).toBe(true);
+    expect(isRequestFailure(jsonServiceUnavailable)).toBe(true);
     expect(isRequestFailure(notFound)).toBe(false);
     expect(isRequestFailure(null)).toBe(false);
     expect(retryRequestFailures(0, htmlServerError)).toBe(true);

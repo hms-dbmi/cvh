@@ -35,7 +35,9 @@ const invalidateGetQuery = buildInvalidateGetQuery([
 
 function useGetProjects(options?: QueryOptions) {
   const client = useClient();
-  return client.useQuery("get", path, options);
+  const { isAuthenticated } = useAuth0();
+  // Waits for a token: a request sent before login finishes would 401.
+  return client.useQuery("get", path, options, { enabled: isAuthenticated });
 }
 
 function useGetPublicProjects(options?: QueryOptions) {

@@ -49,7 +49,8 @@ function AuthProvider({ children }: PropsWithChildren) {
       // An error page's Log In passes the page to come back to instead.
       onRedirectCallback={(appState) => {
         const returnTo = appState?.returnTo;
-        // A path on this site only: "//host" would leave it.
+        // A path on this site only: replacing with "//host" would throw,
+        // leaving the user on the login callback URL.
         if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) {
           router.history.replace(returnTo);
           return;

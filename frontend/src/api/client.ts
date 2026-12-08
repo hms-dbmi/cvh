@@ -32,6 +32,14 @@ fetchClient.use({
     }
     return request;
   },
+  // A 5xx is the server's trouble, not an answer about the request, even
+  // with a JSON body (the API's 503 when Auth0 can't be reached). Throwing
+  // makes it a request failure, so it's retried and never read as a 404.
+  onResponse({ response }) {
+    if (response.status >= 500) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+  },
 } satisfies Middleware);
 
 const api = createClient(fetchClient);
@@ -42,9 +50,9 @@ function useClient() {
 }
 
 /**
- * The API's own errors (a 404, a 422) arrive as their parsed JSON body. A
- * network failure arrives as a thrown Error, and a non-JSON response (Django's
- * HTML 500, a load balancer's 502) as its text.
+ * The API's own 4xx errors arrive as their parsed JSON body. A network
+ * failure or a 5xx (see onResponse) arrives as a thrown Error, and a non-JSON
+ * 4xx as its text.
  */
 function isRequestFailure(error: unknown) {
   return error instanceof Error || typeof error === "string";
