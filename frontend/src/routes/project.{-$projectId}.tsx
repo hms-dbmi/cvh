@@ -9,6 +9,7 @@ import ErrorPage, {
   ERROR_PAGE_BUTTON_SX,
   ServerErrorPage,
 } from "../components/ErrorPage";
+import LoadingFallback from "../components/LoadingFallback";
 import useGetProjects, {
   useGetProject,
 } from "../features/projects/api/useProjects";
@@ -30,7 +31,7 @@ function RouteComponent() {
   const router = useRouter();
 
   if (isLoading) {
-    return null;
+    return <LoadingFallback />;
   }
 
   if (!isAuthenticated) {
@@ -58,7 +59,7 @@ function RouteComponent() {
     });
   }
 
-  return null;
+  return <LoadingFallback />;
 }
 
 /** Shown when the user has deleted or left every workspace. */
@@ -102,7 +103,7 @@ function ProjectsPage({ projectId }: { projectId: string }) {
   }, [projectId, project?.name]);
 
   if (isLoadingProject) {
-    return null;
+    return <LoadingFallback />;
   }
 
   if (isRequestFailure(error)) {
