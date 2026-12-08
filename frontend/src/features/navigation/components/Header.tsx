@@ -101,8 +101,13 @@ function ProjectsBar() {
 function ProjectControls() {
   const { projectId } = useParams({ strict: false });
   const router = useRouterState();
+  const { isAuthenticated } = useAuth0();
 
-  if (!router.location.pathname.startsWith("/project") || !projectId) {
+  if (
+    !isAuthenticated ||
+    !router.location.pathname.startsWith("/project") ||
+    !projectId
+  ) {
     return null;
   }
 

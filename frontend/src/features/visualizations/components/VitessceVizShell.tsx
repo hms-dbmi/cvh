@@ -6,9 +6,9 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
 import { lazy, memo, Suspense } from "react";
+import LoadingFallback from "@/components/LoadingFallback";
 
 const VitessceViewer = lazy(() => import("./VitessceViewer.tsx"));
 
@@ -18,21 +18,6 @@ interface VitessceVizShellProps {
   sidebar: React.ReactNode;
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
-}
-
-function ViewerFallback() {
-  return (
-    <Box
-      sx={{
-        height: "100%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <CircularProgress />
-    </Box>
-  );
 }
 
 function VitessceVizShell({
@@ -67,7 +52,7 @@ function VitessceVizShell({
             {sidebar}
           </Box>
           <Box sx={{ flex: 1, minWidth: 0, height: "100%" }}>
-            <Suspense fallback={<ViewerFallback />}>
+            <Suspense fallback={<LoadingFallback />}>
               <VitessceViewer
                 permissions={permissions}
                 selectedVizId={selectedVizId}

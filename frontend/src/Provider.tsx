@@ -48,8 +48,10 @@ function AuthProvider({ children }: PropsWithChildren) {
       // `/`, so the landing page stays reachable to logged-in users.
       // An error page's Log In passes the page to come back to instead.
       onRedirectCallback={(appState) => {
-        if (appState?.returnTo?.startsWith("/")) {
-          router.history.replace(appState.returnTo);
+        const returnTo = appState?.returnTo;
+        // A path on this site only: "//host" would leave it.
+        if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) {
+          router.history.replace(returnTo);
           return;
         }
         router.navigate({

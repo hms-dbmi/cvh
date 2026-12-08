@@ -42,14 +42,6 @@ function RouteComponent() {
     return <ProjectsPage projectId={projectId} />;
   }
 
-  if (projectsError) {
-    return <ServerErrorPage />;
-  }
-
-  if (projectsData?.items?.length === 0) {
-    return <NoWorkspacesPage />;
-  }
-
   const firstProjectID = projectsData?.items?.[0]?.uuid;
 
   if (firstProjectID) {
@@ -57,12 +49,17 @@ function RouteComponent() {
       to: "/project/{-$projectId}",
       params: { projectId: firstProjectID },
     });
+    return <LoadingFallback />;
   }
 
-  return <LoadingFallback />;
+  if (projectsData) {
+    return <NoWorkspacesPage />;
+  }
+
+  return projectsError ? <ServerErrorPage /> : <LoadingFallback />;
 }
 
-/** Shown when the user has deleted or left every workspace. */
+/** Shown when the user has left, or been removed from, every workspace. */
 function NoWorkspacesPage() {
   return (
     <ErrorPage
@@ -83,11 +80,7 @@ function NoWorkspacesPage() {
 }
 
 function ProjectsPage({ projectId }: { projectId: string }) {
-  const {
-    isLoading: isLoadingProject,
-    error,
-    data: project,
-  } = useGetProject(projectId);
+  const { error, data: project } = useGetProject(projectId);
 
   // Tag PostHog events with the current workspace so analytics can be
   // sliced per-workspace ("which workspaces publish most", "engagement
@@ -102,17 +95,13 @@ function ProjectsPage({ projectId }: { projectId: string }) {
     };
   }, [projectId, project?.name]);
 
-  if (isLoadingProject) {
-    return <LoadingFallback />;
-  }
-
-  if (isRequestFailure(error)) {
-    return <ServerErrorPage />;
-  }
-
-  // The API answers 404 for a workspace the user can't read.
-  if (error || !project) {
-    return <AccessDeniedPage />;
+  // Data first: a failed background refetch keeps it, so keep the workspace.
+  if (!project) {
+    if (isRequestFailure(error)) {
+      return <ServerErrorPage />;
+    }
+    // The API answers 404 for a workspace the user can't read.
+    return error ? <AccessDeniedPage /> : <LoadingFallback />;
   }
 
   return (

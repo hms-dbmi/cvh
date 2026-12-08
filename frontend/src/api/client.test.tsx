@@ -72,4 +72,40 @@ describe("useClient", () => {
 
     expect(request.headers.get("Authorization")).toBeNull();
   });
+
+  it("tells request failures from the API's own errors", async () => {
+    const client = await renderClient({ isAuthenticated: false });
+    const { isRequestFailure, retryRequestFailures } = await import(
+      "./client.ts"
+    );
+    const errorFrom = (reply: () => Promise<Response>) => {
+      fetchMock.mockImplementationOnce(reply);
+      return sendRequest(client).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    };
+
+    const offline = await errorFrom(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const htmlServerError = await errorFrom(
+      async () => new Response("<h1>Server Error (500)</h1>", { status: 500 }),
+    );
+    const notFound = await errorFrom(
+      async () =>
+        new Response('{"detail":"Not Found"}', {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+
+    expect(isRequestFailure(offline)).toBe(true);
+    expect(isRequestFailure(htmlServerError)).toBe(true);
+    expect(isRequestFailure(notFound)).toBe(false);
+    expect(isRequestFailure(null)).toBe(false);
+    expect(retryRequestFailures(0, htmlServerError)).toBe(true);
+    expect(retryRequestFailures(3, htmlServerError)).toBe(false);
+    expect(retryRequestFailures(0, notFound)).toBe(false);
+  });
 });

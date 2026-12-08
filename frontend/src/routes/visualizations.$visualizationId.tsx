@@ -232,17 +232,13 @@ function RouteComponent() {
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
   }, []);
 
-  if (isRequestFailure(error)) {
-    return <ServerErrorPage />;
-  }
-
-  // Missing or unpublished.
-  if (error) {
-    return <NotFoundPage />;
-  }
-
+  // Data first: a failed background refetch keeps it, so keep the viewer.
   if (!data) {
-    return <LoadingFallback />;
+    if (isRequestFailure(error)) {
+      return <ServerErrorPage />;
+    }
+    // Missing or unpublished.
+    return error ? <NotFoundPage /> : <LoadingFallback />;
   }
 
   if (data.tool === "vitessce") {

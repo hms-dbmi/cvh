@@ -1,3 +1,4 @@
+import { useAuth0 } from "@auth0/auth0-react";
 import { useQueryClient } from "@tanstack/react-query";
 import useClient, {
   buildInvalidateGetQuery,
@@ -58,15 +59,16 @@ function useCreateProject() {
   });
 }
 
-function useGetProject(projectId: string, options?: { enabled?: boolean }) {
+function useGetProject(projectId: string) {
   const client = useClient();
+  const { isAuthenticated } = useAuth0();
   return client.useQuery(
     "get",
     "/api/workspaces/{workspace_uuid}",
     { params: { path: { workspace_uuid: projectId } } },
-    // Set here, not per caller: the header shares this query, and a 404
-    // (no access) won't heal on retry.
-    { ...options, retry: retryRequestFailures },
+    // Set here, not per caller, as the header shares this query. It waits for
+    // a token, since an early 401 isn't retried: a 404 (no access) won't heal.
+    { enabled: isAuthenticated, retry: retryRequestFailures },
   );
 }
 

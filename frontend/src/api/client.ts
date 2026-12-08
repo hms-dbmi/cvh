@@ -42,11 +42,12 @@ function useClient() {
 }
 
 /**
- * The API's own errors (a 404, a 422) arrive as their JSON body; a network
- * failure or a non-JSON 5xx arrives as a thrown Error.
+ * The API's own errors (a 404, a 422) arrive as their parsed JSON body. A
+ * network failure arrives as a thrown Error, and a non-JSON response (Django's
+ * HTML 500, a load balancer's 502) as its text.
  */
 function isRequestFailure(error: unknown) {
-  return error instanceof Error;
+  return error instanceof Error || typeof error === "string";
 }
 
 /** Retry a failed request as TanStack Query does, but never an API error. */
