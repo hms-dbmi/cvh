@@ -3,7 +3,7 @@ import Typography from "@mui/material/Typography";
 import { FolderSimplePlus } from "@phosphor-icons/react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { isRequestFailure } from "../api/client";
+import { isRequestFailure, SessionExpiredError } from "../api/client";
 import ErrorPage, {
   AccessDeniedPage,
   ERROR_PAGE_BUTTON_SX,
@@ -101,7 +101,13 @@ function ProjectsPage({ projectId }: { projectId: string }) {
       return <ServerErrorPage />;
     }
     // The API answers 404 for a workspace the user can't read.
-    return error ? <AccessDeniedPage /> : <LoadingFallback />;
+    return error ? (
+      <AccessDeniedPage
+        sessionExpired={(error as unknown) instanceof SessionExpiredError}
+      />
+    ) : (
+      <LoadingFallback />
+    );
   }
 
   return (

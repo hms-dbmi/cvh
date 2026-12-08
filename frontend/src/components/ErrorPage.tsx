@@ -85,14 +85,18 @@ export function ServerErrorPage() {
 }
 
 /**
- * Signed out: log in or sign up, then come back here. Signed in: the API
- * answers a workspace the user can't read the same as a missing one, so this
- * covers both.
+ * Signed out, or a session that can't be renewed: log in or sign up, then
+ * come back here. Signed in: the API answers a workspace the user can't read
+ * the same as a missing one, so this covers both.
  */
-export function AccessDeniedPage() {
+export function AccessDeniedPage({
+  sessionExpired = false,
+}: {
+  sessionExpired?: boolean;
+}) {
   const { isAuthenticated, loginWithRedirect } = useAuth0();
 
-  if (isAuthenticated) {
+  if (isAuthenticated && !sessionExpired) {
     return (
       <ErrorPage title="Access Denied" actions={<HomeButton />}>
         <Typography>

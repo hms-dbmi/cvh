@@ -75,9 +75,8 @@ describe("useClient", () => {
 
   it("tells request failures from the API's own errors", async () => {
     const client = await renderClient({ isAuthenticated: false });
-    const { isRequestFailure, retryRequestFailures } = await import(
-      "./client.ts"
-    );
+    const { isRequestFailure, retryRequestFailures, SessionExpiredError } =
+      await import("./client.ts");
     const errorFrom = (reply: () => Promise<Response>) => {
       fetchMock.mockImplementationOnce(reply);
       return sendRequest(client).then(
@@ -99,6 +98,16 @@ describe("useClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
     );
+    const htmlForbidden = await errorFrom(
+      async () => new Response("<h1>Forbidden</h1>", { status: 403 }),
+    );
+    const expired = await errorFrom(
+      async () =>
+        new Response('{"message":"Unauthorized."}', {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
     const notFound = await errorFrom(
       async () =>
         new Response('{"detail":"Not Found"}', {
@@ -110,6 +119,9 @@ describe("useClient", () => {
     expect(isRequestFailure(offline)).toBe(true);
     expect(isRequestFailure(htmlServerError)).toBe(true);
     expect(isRequestFailure(jsonServiceUnavailable)).toBe(true);
+    expect(isRequestFailure(htmlForbidden)).toBe(true);
+    expect(expired).toBeInstanceOf(SessionExpiredError);
+    expect(isRequestFailure(expired)).toBe(false);
     expect(isRequestFailure(notFound)).toBe(false);
     expect(isRequestFailure(null)).toBe(false);
     expect(retryRequestFailures(0, htmlServerError)).toBe(true);

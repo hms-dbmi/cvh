@@ -6,6 +6,9 @@ import { useAuthToken } from "./auth.ts";
 
 const API_URL: string = import.meta.env.VITE_API_URL;
 
+/** A 401: the token is missing or expired, so the user must sign in again. */
+class SessionExpiredError extends Error {}
+
 const fetchClient = createFetchClient<paths>({
   baseUrl: API_URL,
 });
@@ -35,7 +38,11 @@ fetchClient.use({
   // A 5xx is the server's trouble, not an answer about the request, even
   // with a JSON body (the API's 503 when Auth0 can't be reached). Throwing
   // makes it a request failure, so it's retried and never read as a 404.
+  // A 401 means the token is missing or expired: signing in again fixes it.
   onResponse({ response }) {
+    if (response.status === 401) {
+      throw new SessionExpiredError("HTTP 401");
+    }
     if (response.status >= 500) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -52,10 +59,13 @@ function useClient() {
 /**
  * The API's own 4xx errors arrive as their parsed JSON body. A network
  * failure or a 5xx (see onResponse) arrives as a thrown Error, and a non-JSON
- * 4xx as its text.
+ * 4xx as its text. A 401 is neither: a retry can't fix it.
  */
 function isRequestFailure(error: unknown) {
-  return error instanceof Error || typeof error === "string";
+  return (
+    (error instanceof Error && !(error instanceof SessionExpiredError)) ||
+    typeof error === "string"
+  );
 }
 
 /** Retry a failed request as TanStack Query does, but never an API error. */
@@ -81,5 +91,10 @@ function buildInvalidateGetQuery(paths: string[]) {
 }
 
 export type { QueryOptions };
-export { buildInvalidateGetQuery, isRequestFailure, retryRequestFailures };
+export {
+  buildInvalidateGetQuery,
+  isRequestFailure,
+  retryRequestFailures,
+  SessionExpiredError,
+};
 export default useClient;

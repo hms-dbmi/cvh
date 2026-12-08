@@ -37,7 +37,10 @@ function useGetProjects(options?: QueryOptions) {
   const client = useClient();
   const { isAuthenticated } = useAuth0();
   // Waits for a token: a request sent before login finishes would 401.
-  return client.useQuery("get", path, options, { enabled: isAuthenticated });
+  return client.useQuery("get", path, options, {
+    enabled: isAuthenticated,
+    retry: retryRequestFailures,
+  });
 }
 
 function useGetPublicProjects(options?: QueryOptions) {
