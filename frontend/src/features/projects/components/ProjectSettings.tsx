@@ -251,12 +251,8 @@ export function UpdateAccessSwitch({
 
 function ProjectSettings({ projectId }: { projectId: string }) {
   const [open, setOpen] = useState(false);
-  const { isLoading, isError, data } = useGetProjectMembers(projectId);
-  const {
-    data: projectData,
-    isLoading: isLoadingProject,
-    isError: isErrorProject,
-  } = useGetProject(projectId);
+  const { data } = useGetProjectMembers(projectId);
+  const { data: projectData } = useGetProject(projectId);
 
   const { data: permissionsData } = useGetProject(projectId);
   /*
@@ -266,14 +262,8 @@ function ProjectSettings({ projectId }: { projectId: string }) {
   }, [mutate, projectId]);
  */
 
-  if (
-    isLoading ||
-    isError ||
-    !data ||
-    isLoadingProject ||
-    isErrorProject ||
-    !projectData
-  ) {
+  // Data only: a failed background refetch keeps it, as the workspace does.
+  if (!data || !projectData) {
     return null;
   }
   return (

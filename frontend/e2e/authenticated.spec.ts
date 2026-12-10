@@ -8,3 +8,19 @@ test("authenticated user lands in the project view showing their workspace", asy
   await page.goto("/project");
   await expect(page.getByText("E2E Test Project")).toBeVisible();
 });
+
+test("a workspace the user can't open shows Access Denied", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: e2e harness only
+    (window as any).__e2eNoAccessWorkspace = true;
+  });
+  await page.goto("/project/00000000-0000-0000-0000-000000000099");
+  await expect(
+    page.getByRole("heading", { name: "Access Denied" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Your account does not have permission to view this page."),
+  ).toBeVisible();
+});

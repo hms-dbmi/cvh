@@ -1,7 +1,9 @@
+import { useAuth0 } from "@auth0/auth0-react";
 import { useQueryClient } from "@tanstack/react-query";
 import useClient, {
   buildInvalidateGetQuery,
   type QueryOptions,
+  retryRequestFailures,
 } from "@/api/client";
 import { useSnackbarActions } from "@/components/Snackbar/useSnackbarStore";
 
@@ -33,7 +35,12 @@ const invalidateGetQuery = buildInvalidateGetQuery([
 
 function useGetProjects(options?: QueryOptions) {
   const client = useClient();
-  return client.useQuery("get", path, options);
+  const { isAuthenticated } = useAuth0();
+  // Waits for a token: a request sent before login finishes would 401.
+  return client.useQuery("get", path, options, {
+    enabled: isAuthenticated,
+    retry: retryRequestFailures,
+  });
 }
 
 function useGetPublicProjects(options?: QueryOptions) {
@@ -59,11 +66,15 @@ function useCreateProject() {
 
 function useGetProject(projectId: string) {
   const client = useClient();
-  return client.useQuery("get", "/api/workspaces/{workspace_uuid}", {
-    params: {
-      path: { workspace_uuid: projectId },
-    },
-  });
+  const { isAuthenticated } = useAuth0();
+  return client.useQuery(
+    "get",
+    "/api/workspaces/{workspace_uuid}",
+    { params: { path: { workspace_uuid: projectId } } },
+    // Set here, not per caller, as the header shares this query. It waits for
+    // a token, since an early 401 isn't retried: a 404 (no access) won't heal.
+    { enabled: isAuthenticated, retry: retryRequestFailures },
+  );
 }
 
 // The members endpoint returns `{ code, detail }` for failures the inviter

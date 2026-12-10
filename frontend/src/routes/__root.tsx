@@ -1,13 +1,9 @@
 // import { TanStackRouterDevtools } from "@tanstack/router-devtools";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
-import {
-  createRootRoute,
-  ErrorComponent,
-  Outlet,
-  useMatches,
-} from "@tanstack/react-router";
+import { createRootRoute, Outlet, useMatches } from "@tanstack/react-router";
 import posthog from "@/posthog";
+import { NotFoundPage, ServerErrorPage } from "../components/ErrorPage";
 import PageContainer from "../components/PageContainer";
 import Snackbar from "../components/Snackbar/Snackbar";
 import Footer from "../features/landing/components/Footer";
@@ -76,6 +72,7 @@ export const Route = createRootRoute({
   component: () => <C />,
   errorComponent: ({ error }) => {
     posthog.captureException(error);
-    return <ErrorComponent error={error} />;
+    return <ServerErrorPage />;
   },
+  notFoundComponent: NotFoundPage,
 });

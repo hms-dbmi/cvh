@@ -1,5 +1,4 @@
 import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
@@ -16,6 +15,9 @@ import {
   useContext,
   useState,
 } from "react";
+import { isRequestFailure } from "../api/client";
+import { NotFoundPage, ServerErrorPage } from "../components/ErrorPage";
+import LoadingFallback from "../components/LoadingFallback";
 import TagChip from "../components/TagChip";
 import { useGetPublishedVisualization } from "../features/visualizations/api/useVisualizations";
 import { BottomBar } from "../features/visualizations/components/BottomBar";
@@ -210,25 +212,10 @@ function PublicSidebar({
   );
 }
 
-function ViewerFallback() {
-  return (
-    <Box
-      sx={{
-        height: "100%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <CircularProgress />
-    </Box>
-  );
-}
-
 function RouteComponent() {
   const { visualizationId } = Route.useParams();
 
-  const { data } = useGetPublishedVisualization(visualizationId);
+  const { data, error } = useGetPublishedVisualization(visualizationId);
   // The 400px sidebar would fill a phone screen, so narrow screens start
   // with it closed. Only the starting state: the toggle decides after that.
   // `noSsr` reads the query on the first render, so this initial value
@@ -245,8 +232,13 @@ function RouteComponent() {
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
   }, []);
 
+  // Data first: a failed background refetch keeps it, so keep the viewer.
   if (!data) {
-    return null;
+    if (isRequestFailure(error)) {
+      return <ServerErrorPage />;
+    }
+    // Missing or unpublished.
+    return error ? <NotFoundPage /> : <LoadingFallback />;
   }
 
   if (data.tool === "vitessce") {
@@ -273,7 +265,7 @@ function RouteComponent() {
             sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "hidden" }}
           >
             {data.conf && (
-              <Suspense fallback={<ViewerFallback />}>
+              <Suspense fallback={<LoadingFallback />}>
                 <Vitessce
                   config={data.conf}
                   // No fixed height: Vitessce fills the paper
