@@ -35,7 +35,7 @@ django-health-check==4.6.1
     # via backend (pyproject.toml)
 django-ninja==1.7.1
     # via backend (pyproject.toml)
-dnspython==2.8.0
+dnspython==2.9.2
     # via
     #   django-health-check
     #   email-validator
