@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import useClient, {
   buildInvalidateGetQuery,
   type QueryOptions,
+  retryRequestFailures,
 } from "@/api/client";
 import { useSnackbarActions } from "@/components/Snackbar/useSnackbarStore";
 
@@ -60,11 +61,13 @@ function useGetVisualization(visualizationId: string) {
 function useGetPublishedVisualization(visualizationId: string) {
   const client = useClient();
 
-  return client.useQuery("get", `${publicPath}/{visualization_uuid}`, {
-    params: {
-      path: { visualization_uuid: visualizationId },
-    },
-  });
+  return client.useQuery(
+    "get",
+    `${publicPath}/{visualization_uuid}`,
+    { params: { path: { visualization_uuid: visualizationId } } },
+    // A 404 (missing or unpublished) won't heal on retry.
+    { retry: retryRequestFailures },
+  );
 }
 
 function useCreateVisualization(setSelectedVizId?: (id: string) => void) {

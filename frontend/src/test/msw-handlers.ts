@@ -262,13 +262,17 @@ export const handlers = [
     }
     return HttpResponse.json({ items, count: items.length });
   }),
-  http.get(`${apiUrl}/api/workspaces/:uuid`, () =>
-    HttpResponse.json(
+  http.get(`${apiUrl}/api/workspaces/:uuid`, () => {
+    // The API's answer for a workspace the user can't read.
+    if (flag("__e2eNoAccessWorkspace")) {
+      return HttpResponse.json({ detail: "Not Found" }, { status: 404 });
+    }
+    return HttpResponse.json(
       flag("__e2eReadOnlyWorkspace")
         ? { ...workspace, permissions: 1 }
         : workspace,
-    ),
-  ),
+    );
+  }),
   http.get(`${apiUrl}/api/public/workspaces`, () =>
     HttpResponse.json({ items: [publicWorkspace], count: 1 }),
   ),
