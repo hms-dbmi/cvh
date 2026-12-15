@@ -22,7 +22,7 @@ cryptography==50.0.1
     # via
     #   mozilla-django-oidc
     #   pyjwt
-django==5.2.17
+django==5.2.20
     # via
     #   backend (pyproject.toml)
     #   django-cors-headers
